@@ -19,4 +19,6 @@ standings, brackets, photos and stats. One Docker setup, host it wherever you li
 
 ## License
 
-To be decided.
+[AGPL-3.0](LICENSE). Self-hosting for your own league is unaffected. If you run a modified version as a service, you must share your changes.
+
+Contributions are accepted under the same license, with a DCO sign-off (`git commit -s`).
