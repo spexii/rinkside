@@ -5,7 +5,7 @@ Open-source, self-hostable hockey tournament manager.
 Run your own tournament or league: teams, players, schedules, game results,
 standings, brackets, photos and stats. One Docker setup, host it wherever you like.
 
-> **Status:** early planning. Nothing to run yet.
+> **Status:** early development. The project skeleton runs, but there are no features yet.
 
 ## Background
 
@@ -23,6 +23,30 @@ app is documented in [docs/spec](docs/spec/README.md) and is the specification t
 - English by default, translations welcome
 - Themeable (logo, colors, banner)
 - Documented JSON API, so others can build apps on top of it
+
+## Development
+
+You need Node 24 and pnpm (`corepack enable`), or just Docker.
+
+```bash
+pnpm install
+pnpm dev          # http://localhost:3000
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+Run the whole thing the way it is hosted (the app and PostgreSQL):
+
+```bash
+cp .env.example .env   # set a database password
+docker compose up -d --build
+```
+
+Health check: `http://localhost:3000/api/v1/health`.
+
+The planned design is in [docs/architecture.md](docs/architecture.md), the behaviour to build in [docs/spec](docs/spec/README.md).
 
 ## License
 

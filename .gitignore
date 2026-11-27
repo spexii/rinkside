@@ -1,0 +1,27 @@
+# dependencies
+/node_modules
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+*.tsbuildinfo
+npm-debug.log*
+.pnpm-debug.log*
+
+# local environment (the example is committed)
+.env*
+!.env.example
+
+# uploaded media in development
+/media/

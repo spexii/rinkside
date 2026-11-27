@@ -5,9 +5,9 @@ Items marked **(also PHP)** are also in the source app's TODO, to be fixed there
 
 ## Start
 
-- [ ] Project skeleton: Next.js 16, TypeScript strict, lint, Vitest, Docker, CI, DCO check, Dependabot or Renovate.
-      Pin the newest patched Next.js 16.x (a security release came out on 2026-11-03).
-- [ ] `CONTRIBUTING.md` (how to run it, DCO sign-off) once there is something to run.
+- [x] Project skeleton: Next.js 16.4.6, TypeScript strict, lint, Vitest, Docker, CI, DCO check, Dependabot.
+      The newest version was used on 2026-11-27, check the advisories again when starting real work.
+- [x] `CONTRIBUTING.md` (how to run it, DCO sign-off).
 - [ ] Footer "source code" link, configurable (AGPL network notice).
 
 ## Rules and settings to build (decided)

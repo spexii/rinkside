@@ -1,0 +1,9 @@
+node_modules
+.next
+.git
+.github
+docs
+media
+.env*
+!.env.example
+*.md
