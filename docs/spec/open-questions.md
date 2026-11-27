@@ -5,7 +5,7 @@ become a hard-coded rule.
 
 ## Decisions
 
-1. **Video-game hockey, real hockey, or both?** The source tracks players who pick NHL teams in a console
+1. **(Decided: video-game hockey first.)** Video-game hockey, real hockey, or both? The source tracks players who pick NHL teams in a console
    game. Real-ice tournaments have teams with rosters, goalies and penalties, a very different model. The
    fastest and most faithful path is video-game-first. A "participant" abstraction (a person or a team) would
    leave the door open. The name "Rinkside" suggests real rinks, so this should be decided on purpose.

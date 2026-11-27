@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **proposal**, to be confirmed before the first code. It follows the decisions made so far: a TypeScript
+Status: **proposal**, with the stack questions decided on 2026-11-27 (see the end). It follows the decisions made so far: a TypeScript
 monolith that is API-first, self-hostable with one `docker compose up`, AGPL-3.0, DCO sign-off for contributions.
 What the app must do is in [spec](spec/README.md).
 
@@ -22,11 +22,11 @@ What the app must do is in [spec](spec/README.md).
 | Concern | Choice | Why |
 |---|---|---|
 | Language | TypeScript, strict mode | One language for UI, server and domain |
-| App framework | Next.js (App Router) | Widest contributor base, server-rendered UI and API routes in one deployable. SvelteKit is the alternative if we want less framework. |
+| App framework | Next.js 16 (App Router) | Widest contributor base, server-rendered UI and API routes in one deployable. Use the latest patched 16.x, see the security note below. |
 | Database | PostgreSQL | Standard, strong for the standings queries. One database, not several. |
 | ORM and migrations | Drizzle ORM and drizzle-kit | Typed queries, SQL-like, real migration files (the source app changed its schema by hand-run SQL) |
 | Validation | Zod | One schema validates forms, API input and generates the OpenAPI spec |
-| Auth | Better Auth (or Auth.js) | Username and password with sessions for the web, API tokens for apps. Decide when starting. |
+| Auth | Better Auth | Username and password with sessions for the web, API tokens for apps. The Auth.js project is now maintained by the Better Auth team, which recommends it for new projects. |
 | UI | Tailwind CSS and shadcn/ui | MIT, no paid kits, themeable |
 | i18n | next-intl | English default, Finnish bundled, more welcome |
 | Images | sharp | Re-encode, resize, thumbnails, EXIF orientation. Same safety rules as the source: check the type by content and drop metadata. |
@@ -142,9 +142,17 @@ Matches the order in [open questions](spec/open-questions.md#what-to-port-first)
 6. Uploads, the photo reader, info pages, translations.
 7. Self-hosting docs, a demo seed, a first release.
 
-## Decisions still open
+## Decisions
 
-- Next.js against SvelteKit. This is a taste call, and the layering above makes it cheap to change.
-- Better Auth against Auth.js.
-- Real teams and rosters, or video-game hockey only (see the first open question in the spec). It changes the
-  model of "participant", so it must be decided before the schema is written.
+- **Framework: Next.js**, current major 16 (16.3 was out in June 2026). Pin to the newest patched 16.x at the
+  start and update promptly: Next.js published a security release on 2026-11-03, so check the advisories
+  when creating the project and keep Renovate or Dependabot on.
+- **Auth: Better Auth.** Auth.js is now maintained by the Better Auth team, and its v5 never left beta, so there
+  is no reason to start a new project on it. Better Auth is MIT, TypeScript-first, works with Drizzle and has
+  plugins for username and password, API keys and roles.
+- **Scope: video-game hockey.** Participants are people who play the game and pick teams, as in the source
+  app. Real-life teams with rosters are out of scope for now.
+  The model keeps the door open cheaply: the entity that competes in a tournament is an **entry**
+  (the `tournament_player_teams` row of the source), and games, standings and the tie-break code refer to
+  entries, not to the people directly. A later "team of real people" would be a new kind of entry without
+  changing the domain layer.
