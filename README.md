@@ -12,7 +12,7 @@ standings, brackets, photos and stats. One Docker setup, host it wherever you li
 Rinkside grows out of a long-running, mostly hand-written PHP (CakePHP) application that has managed a group
 of friends' NHL video game tournaments for years (private repository). Rinkside is its rewrite as a general,
 open-source tournament manager on a modern stack, developed with AI assistance. The behaviour of the original
-app is documented in [docs/spec](docs/spec/README.md) and is the specification the rewrite is checked against.
+app is documented in [docs/spec](docs/spec/README.md) and is the specification the rewrite is checked against. The planned design is in [docs/architecture.md](docs/architecture.md).
 
 ## Goals
 
