@@ -5,20 +5,23 @@ become a hard-coded rule.
 
 ## Decisions
 
-1. **(Decided: video-game hockey first.)** Video-game hockey, real hockey, or both? The source tracks players who pick NHL teams in a console
-   game. Real-ice tournaments have teams with rosters, goalies and penalties, a very different model. The
-   fastest and most faithful path is video-game-first. A "participant" abstraction (a person or a team) would
-   leave the door open. The name "Rinkside" suggests real rinks, so this should be decided on purpose.
-2. **Public by default?** The source requires login for everything except the front and info pages. A general
-   app should have a setting for public read access.
-3. **Multi-tenant or single-tenant?** One install per group (simple) or several organizations in one
-   install. Single tenant with several tournaments is the 1:1 behaviour.
-4. **How much of the "official" idea to keep.** Official tournaments count in the all-time ranking, stats and
-   trophies, unofficial ones do not. Probably keep as is.
-5. **Points system.** Make the 3-2-1-0 system a tournament setting.
-6. **Ranking system.** The last four tournaments with weights 1, .75, .5, .25 and 600 compensation points
-   are all numbers a group may want to change. Make them settings with these defaults.
-7. **Users linked to players.** Needed for players editing their own profile or entering their own results.
+Decided on 2026-11-27 unless noted.
+
+1. **Video-game hockey first.** Real-ice teams with rosters are out of scope for now. The model keeps the
+   door open with the "entry" abstraction, see [architecture](../architecture.md#decisions).
+2. **Who must log in** is a site setting. The default is the source's behaviour: everyone has to log in
+   (regular users too), except for the front and info pages. The other option requires login only for
+   moderators and admins, so everything that is read-only is public.
+3. **Single-tenant.** One install per group, with any number of tournaments.
+4. **Official tournaments stay as they are.** They count in the all-time ranking, stats and trophies,
+   unofficial ones do not.
+5. **Points system:** 3-2-1-0 in regular season (regulation win 3, overtime or shootout win 2, overtime or
+   shootout loss 1, regulation loss 0), computed from the result, and a **setting of the tournament**.
+6. **Ranking system is configurable,** defaults from the source: the last four official tournaments, weights
+   1, 0.75, 0.5, 0.25, and 600 compensation points. New rule: compensation points are only for
+   **active** players, see [rules.md](rules.md#compensation-points).
+7. **Users are linked to players** (optional link), so players can edit their own profile and, later,
+   enter their own results.
 
 ## Specific to the source group (do not hard-code)
 
@@ -32,6 +35,8 @@ become a hard-coded rule.
 - The `console` and `game` strings of a tournament.
 
 ## Known weaknesses of the source (do not copy)
+
+These are tracked in [TODO.md](../../TODO.md), including the ones to fix in the source app too.
 
 - The standings code is one controller method of about 600 lines with magic numbers for the game types.
   Rewrite as pure functions with a game type enum, covered by the tests from the PHP project.

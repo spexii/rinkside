@@ -1,0 +1,39 @@
+# TODO
+
+Project-level to-do list. The first code has not been written yet, see [docs/architecture.md](docs/architecture.md).
+Items marked **(also PHP)** are also in the source app's TODO, to be fixed there too.
+
+## Start
+
+- [ ] Project skeleton: Next.js 16, TypeScript strict, lint, Vitest, Docker, CI, DCO check, Dependabot or Renovate.
+      Pin the newest patched Next.js 16.x (a security release came out on 2026-11-03).
+- [ ] `CONTRIBUTING.md` (how to run it, DCO sign-off) once there is something to run.
+- [ ] Footer "source code" link, configurable (AGPL network notice).
+
+## Rules and settings to build (decided)
+
+- [ ] Points system as a **tournament setting**, default 3-2-1-0, computed from the scores and win type.
+- [ ] Site setting: login required for everyone (default, as in the source) or only for moderators and admins.
+- [ ] Ranking settings: window of 4 tournaments, weights 1 / 0.75 / 0.5 / 0.25, compensation points 600.
+- [ ] **Inactive players get no compensation points (also PHP).** A player who has not played in any of the last
+      four official closed tournaments is inactive and gets no compensation. Playing a tournament resets this.
+      Settle the edge cases with tests: the window is the four tournaments before the one being closed, and a
+      disqualified tournament does not count as playing.
+- [ ] Link users to players (optional), players edit their own profile.
+
+## Fix, do not copy (from the source app)
+
+Each of these should be done right in Rinkside. Where marked, fix them in the PHP app as well.
+
+- [ ] **Rewrite the standings as pure functions (also PHP).** The source's `getStandings2()` is one method of
+      about 600 lines with magic numbers for game types and dead code. In Rinkside: a `GameType` enum, small
+      functions in `domain/standings`, written test-first from the PHP tests. In the PHP app: refactor it with
+      tests written first, and check whether the old `getStandings()` is still used.
+- [ ] **Game points computed, not typed (also PHP).** Derive points from the scores and win type.
+- [ ] Escape player and team names everywhere (also PHP: `close.php` and other templates still print them raw).
+- [ ] Re-read the user and role on each request instead of trusting the role in the session (also PHP).
+- [ ] Write the past playoff structures down as presets of the formats (the source never wrote them down as
+      rules, see its TODO).
+- [ ] Tests for the write flows the source left untested: add and edit of tournaments and games, closing,
+      users (also PHP).
+- [ ] Real migrations instead of hand-run SQL files.

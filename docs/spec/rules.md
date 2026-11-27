@@ -81,6 +81,12 @@ without being disqualified can get **600 compensation points** for it (a configu
 page lists eligible players with their current ranking points. The point is that missing a tournament does not
 push someone out of the four-tournament window with zero points.
 
+**Planned rule: inactive players get no compensation.** A player who has not played in any of the last four
+official, closed tournaments (the same window the ranking uses) has dropped out of the ranking window and
+is considered **inactive**: they no longer get compensation points. Playing a tournament makes them active again,
+and the count starts over. This is not in the source app yet (it is in the TODO of both projects). The window
+length is the same setting as the ranking window.
+
 ### Seeds
 
 The seed of a player before a tournament is the place in the all-time ranking as it was before the
