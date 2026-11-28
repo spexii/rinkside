@@ -5,7 +5,9 @@ Open-source, self-hostable hockey tournament manager.
 Run your own tournament or league: teams, players, schedules, game results,
 standings, brackets, photos and stats. One Docker setup, host it wherever you like.
 
-> **Status:** early development. The project skeleton runs, but there are no features yet.
+> **Status:** early development. The rules of the tournament (scoring, tie-breaks, standings, playoffs,
+> schedules, lottery, rankings) are written and tested as a pure TypeScript library in `src/domain`. There is no
+> database or interface yet.
 
 ## Background
 

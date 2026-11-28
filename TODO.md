@@ -12,6 +12,20 @@ Items marked **(also PHP)** are also in the source app's TODO, to be fixed there
       Contributions are already under the AGPL by GitHub's terms, so this is only extra provenance.
 - [ ] Footer "source code" link, configurable (AGPL network notice).
 
+## Domain layer
+
+Done (`src/domain`, ported from the source app with its tests, and checked against the PHP code where it is deterministic):
+scoring, tie-break and cross-group order, division table, final ranking, playoff series and planner, round robin
+schedule and home/away balancer, lottery, all-time ranking with the inactivity rule, closing (points, trophies),
+formats and middle groups.
+
+Next, following [docs/architecture.md](docs/architecture.md):
+
+- [ ] Database schema (Drizzle) and migrations, from [docs/spec/domain-model.md](docs/spec/domain-model.md).
+- [ ] The service layer that uses the domain and checks permissions.
+- [ ] A script that moves the data of the source app (MySQL dump) to the new schema.
+- [ ] Auth (Better Auth), the setup page, the first screens, then the `/api/v1` API.
+
 ## Rules and settings to build (decided)
 
 - [ ] Points system as a **tournament setting**, default 3-2-1-0, computed from the scores and win type.
