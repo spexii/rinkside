@@ -1,12 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { guarded, requestContext } from "@/app/serviceContext";
+import { can } from "@/policy/policy";
 import { getPlayer } from "@/services/players";
 
 export default async function PlayerPage({ params }: PageProps<"/players/[id]">) {
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id < 1) notFound();
-  const player = await guarded(async () => getPlayer(await requestContext(), id));
+  const { player, canEdit } = await guarded(async () => {
+    const context = await requestContext();
+    return { player: await getPlayer(context, id), canEdit: can(context.actor, "player:edit", context.settings) };
+  });
   if (!player) notFound();
   const r = player.record;
 
@@ -16,6 +20,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
         <h1 className="text-3xl font-bold">{player.firstName} {player.lastName}</h1>
         {player.nicknames && <p className="opacity-70">“{player.nicknames}”</p>}
         <p className="text-sm opacity-70">{player.rank ? `All-time ranking: ${player.rank}.` : "Not in the all-time ranking."}{player.birthDate ? ` Born ${player.birthDate}.` : ""}</p>
+        {canEdit && <Link href={`/players/${player.id}/edit`} className="text-sm underline-offset-4 hover:underline">Edit</Link>}
         {player.additionalInfo && <p className="mt-2 whitespace-pre-line">{player.additionalInfo}</p>}
       </header>
 

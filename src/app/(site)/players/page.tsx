@@ -1,15 +1,22 @@
 import Link from "next/link";
 import { guarded, requestContext } from "@/app/serviceContext";
+import { can } from "@/policy/policy";
 import { listPlayers } from "@/services/players";
 
 export const metadata = { title: "Players" };
 
 export default async function PlayersPage() {
-  const players = await guarded(async () => listPlayers(await requestContext()));
+  const { players, canCreate } = await guarded(async () => {
+    const context = await requestContext();
+    return { players: await listPlayers(context), canCreate: can(context.actor, "player:create", context.settings) };
+  });
 
   return (
     <main className="flex flex-col gap-4">
-      <h1 className="text-3xl font-bold">Players</h1>
+      <div className="flex items-baseline justify-between">
+        <h1 className="text-3xl font-bold">Players</h1>
+        {canCreate && <Link href="/players/new" className="text-sm underline-offset-4 hover:underline">Add a player</Link>}
+      </div>
       {players.length === 0 ? (
         <p className="opacity-70">No players yet.</p>
       ) : (
