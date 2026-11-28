@@ -38,4 +38,14 @@ Each of these should be done right in Rinkside. Where marked, fix them in the PH
       rules, see its TODO).
 - [ ] Tests for the write flows the source left untested: add and edit of tournaments and games, closing,
       users (also PHP).
+- [ ] Quirks of the source's final ranking, found while porting it (`getStandings2`). Rinkside handles them on
+      purpose, check them in the PHP app too (also PHP):
+      - The final and the bronze game are read with `first()`, so a best-of series of more than one game would only
+        use its first game. Rinkside takes the winner of the series. Check what prod data has (best-of values of
+        the final and the bronze game).
+      - A semifinal that is not decided is treated as won by the away player. Rinkside is "not ready" until both
+        semifinals have a winner.
+      - A disqualified player who is placed by the playoffs is also added to the end of the ranking, so appears
+        twice. Rinkside lists the entry once, in its playoff place. Decide what a disqualified medalist should get.
+      - The code that ranks the quarterfinal losers is commented out ("not in use yet?"). Not ported.
 - [ ] Real migrations instead of hand-run SQL files.
