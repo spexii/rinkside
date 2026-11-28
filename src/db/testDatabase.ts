@@ -15,6 +15,8 @@ export async function createTestDatabase(adminUrl: string) {
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
   const pool = new Pool({ connectionString: url.toString() });
+  // Dropping the database cuts any connection left over, which is not an error here
+  pool.on("error", () => {});
   const db = drizzle(pool, { schema, casing: "snake_case" });
   await migrate(db, { migrationsFolder: "./drizzle" });
 

@@ -102,6 +102,7 @@ All of them take a random source as a parameter (seeded in tests), as the source
 
 ## Roles and visibility
 
+The permissions are in `src/policy` (one table of actions and the lowest role for each, tested, everything else denied).
 Sign-in is by username or email and a password (Better Auth, `src/auth`). There is no sign-up: an admin makes the
 accounts, and the setup page makes the first admin. A user can be linked to a player. Sending mail is optional, so a
 password is reset by an admin unless SMTP is set up.

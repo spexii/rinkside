@@ -24,8 +24,13 @@ Next, following [docs/architecture.md](docs/architecture.md):
 - [x] Database schema (Drizzle) and the first migration, from [docs/spec/domain-model.md](docs/spec/domain-model.md).
 - [x] Auth tables and configuration (Better Auth): username or email with a password, no sign-up, roles user, moderator
   and admin, ban, and the optional link of a user to a player. The route is `/api/auth/*`.
-- [ ] Policy module: what each role may do (the roles are stored, the permissions are not decided yet).
-- [ ] The "login required to view" site setting, and the setup page that makes the first admin (`createUser` is ready).
+- [x] Policy module (`src/policy`): what each role may do, from the permissions of the source app. Every action has a
+  rule and a test, and anything else is denied.
+- [x] The "who must sign in to read" site setting (`readAccess`, `members` by default) and the first-run setup page that
+  makes the first admin, with a login page and sign-out. Settings are in `src/settings`.
+- [ ] Settings screen for the admin (site name, read access, ranking and lottery settings).
+- [ ] End-to-end test (Playwright) of setup, sign-in and sign-out. The pieces are tested, the pages only by hand.
+- [ ] Use the policy in the pages and API as they are built: every service takes the actor and calls `assertCan`.
 - [ ] Admin screens for users: make an account, set a password, change the role, link a player, ban.
 - [ ] Mail is optional: password reset and email verification only when SMTP is set up. Until then an admin resets.
 - [ ] Run the migrations when the container starts (the image has no dev dependencies, so a small migration command).
