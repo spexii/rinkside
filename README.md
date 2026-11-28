@@ -26,7 +26,7 @@ app is documented in [docs/spec](docs/spec/README.md) and is the specification t
 
 ## Development
 
-You need Node 24 and pnpm (`corepack enable`), or just Docker.
+You need Node 26 and pnpm (`npm install --global pnpm`), or just Docker.
 
 ```bash
 pnpm install
@@ -52,4 +52,4 @@ The planned design is in [docs/architecture.md](docs/architecture.md), the behav
 
 [AGPL-3.0](LICENSE). Self-hosting for your own league is unaffected. If you run a modified version as a service, you must share your changes.
 
-Contributions are accepted under the same license, with a DCO sign-off (`git commit -s`).
+Contributions are accepted under the same license.

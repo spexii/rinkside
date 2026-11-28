@@ -5,9 +5,11 @@ Items marked **(also PHP)** are also in the source app's TODO, to be fixed there
 
 ## Start
 
-- [x] Project skeleton: Next.js 16.4.6, TypeScript strict, lint, Vitest, Docker, CI, DCO check, Dependabot.
+- [x] Project skeleton: Next.js 16.4.6, TypeScript strict, lint, Vitest, Docker, CI, Dependabot. Node 26 (LTS since October 2026).
       The newest version was used on 2026-11-27, check the advisories again when starting real work.
-- [x] `CONTRIBUTING.md` (how to run it, DCO sign-off).
+- [x] `CONTRIBUTING.md` (how to run it, where things go).
+- [ ] Maybe later, if outside contributors arrive: require a DCO sign-off (`git commit -s`) with a CI check.
+      Contributions are already under the AGPL by GitHub's terms, so this is only extra provenance.
 - [ ] Footer "source code" link, configurable (AGPL network notice).
 
 ## Rules and settings to build (decided)

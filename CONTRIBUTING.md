@@ -14,18 +14,14 @@ request `pnpm lint && pnpm typecheck && pnpm test`.
   ESLint checks it. See [docs/architecture.md](docs/architecture.md).
 - What the app should do is in [docs/spec](docs/spec/README.md). If you change a behaviour, change the spec too.
 
-## Sign off your commits (DCO)
+## License of contributions
 
-Rinkside uses the [Developer Certificate of Origin](https://developercertificate.org/). It says you wrote the
-change or have the right to submit it under the project's license ([AGPL-3.0](LICENSE)). Add a sign-off to every
-commit:
+By opening a pull request you agree that your contribution is licensed under the project's license
+([AGPL-3.0](LICENSE)). You keep the copyright of your work, and there is no CLA.
 
-```bash
-git commit -s -m "Your message"
-```
-
-That adds a `Signed-off-by: Your Name <you@example.com>` line. Pull requests with unsigned commits fail the DCO check.
-You keep the copyright of your contribution. There is no CLA.
+Signed-off commits are not required for now. If the project grows and provenance becomes important, we may
+check later whether to adopt the [Developer Certificate of Origin](https://developercertificate.org/)
+(`git commit -s`).
 
 ## Pull requests
 

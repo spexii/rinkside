@@ -1,7 +1,7 @@
 # Architecture
 
 Status: **proposal**, with the stack questions decided on 2026-11-27 (see the end). It follows the decisions made so far: a TypeScript
-monolith that is API-first, self-hostable with one `docker compose up`, AGPL-3.0, DCO sign-off for contributions.
+monolith that is API-first, self-hostable with one `docker compose up`, AGPL-3.0.
 What the app must do is in [spec](spec/README.md).
 
 ## Principles
@@ -134,7 +134,7 @@ that. Changes to roles (a player role, tournament-scoped moderators) can come la
 
 Matches the order in [open questions](spec/open-questions.md#what-to-port-first):
 
-1. Project skeleton: Next.js, TypeScript, lint, Vitest, Docker, CI, DCO check.
+1. Project skeleton: Next.js, TypeScript, lint, Vitest, Docker, CI.
 2. Domain layer with the ported tests.
 3. Database schema, migrations, the services, and the MySQL data migration script.
 4. Web UI for reading (tournaments, standings, players, stats), then for running a tournament.

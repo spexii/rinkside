@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
-FROM node:24-slim AS base
+FROM node:26-slim AS base
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN corepack enable
+# Node 25 and later do not ship corepack. Keep the version in step with "packageManager" in package.json.
+RUN npm install --global pnpm@12.23.0
 WORKDIR /app
 
 FROM base AS deps
@@ -13,7 +14,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN pnpm build
 
-FROM node:24-slim AS runtime
+FROM node:26-slim AS runtime
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
