@@ -89,8 +89,6 @@ All of them take a random source as a parameter (seeded in tests), as the source
   S3-compatible as an option. The database stores keys, not paths.
 - Migrations are generated files that run on deploy, with a clear command, never silently on every start of a
   running container without a lock.
-- A **data migration script** reads a MySQL dump of the source app and writes the Rinkside schema. It is
-  how the source group's site moves over, and the best proof that Rinkside is a true 1:1.
 
 ## API
 
@@ -145,7 +143,7 @@ Matches the order in [open questions](spec/open-questions.md#what-to-port-first)
 
 1. Project skeleton: Next.js, TypeScript, lint, Vitest, Docker, CI.
 2. Domain layer with the ported tests.
-3. Database schema, migrations, the services, and the MySQL data migration script.
+3. Database schema, migrations and the services.
 4. Web UI for reading (tournaments, standings, players, stats), then for running a tournament.
 5. Public API and the OpenAPI document.
 6. Uploads, the photo reader, info pages, translations.
