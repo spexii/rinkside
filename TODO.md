@@ -34,7 +34,11 @@ Next, following [docs/architecture.md](docs/architecture.md):
 - [ ] Admin screens for users: make an account, set a password, change the role, link a player, ban.
 - [ ] Mail is optional: password reset and email verification only when SMTP is set up. Until then an admin resets.
 - [x] Run the migrations when the container starts (`docker/entrypoint.sh`, a bundled `migrate.cjs`, a database lock).
-- [ ] The service layer that uses the domain and checks permissions.
+- [ ] The service layer that uses the domain and checks permissions. Started: `src/services` has the context (database,
+  actor, settings) and the reads of tournaments (list, one tournament with its division tables). Next: players, teams,
+  stats, the all-time ranking, the playoff view, then the writes.
+- [ ] The division tables do not use seeds (the last tie-break). Load the seeds (the all-time ranking before the
+  tournament) in the service.
 - [ ] Standings and ranking must not crash on a closed draw: old data can have one (an import found it), and the
   domain throws on a draw. Reject draws when a game is saved, and decide how bad data that is already there is shown.
 - [ ] Auth (Better Auth), the setup page, the first screens, then the `/api/v1` API.
