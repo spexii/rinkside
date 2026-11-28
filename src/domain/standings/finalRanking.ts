@@ -1,20 +1,13 @@
 import { decidingCriterion, orderAcrossGroups, type CrossGroupCriterion, type CrossGroupRow, type EntryId } from "../tiebreak/crossGroupOrder";
+import type { PlayoffSeries } from "../playoffs/series";
 import type { TableRow } from "./divisionTable";
+
+export type { PlayoffSeries };
 
 /** The table of one division, best first. */
 export interface DivisionStandings {
   division: number;
   rows: readonly TableRow[];
-}
-
-/**
- * The result of a playoff series, a round of one or more games between two entries. The winner is null while the
- * series is open.
- */
-export interface PlayoffSeries {
-  first: EntryId;
-  second: EntryId;
-  winner: EntryId | null;
 }
 
 export interface Playoffs {
