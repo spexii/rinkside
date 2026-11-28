@@ -17,7 +17,8 @@ Items marked **(also PHP)** are also in the source app's TODO, to be fixed there
 - [ ] Points system as a **tournament setting**, default 3-2-1-0, computed from the scores and win type.
 - [ ] Site setting: login required for everyone (default, as in the source) or only for moderators and admins.
 - [ ] Ranking settings: window of 4 tournaments, weights 1 / 0.75 / 0.5 / 0.25, compensation points 600.
-- [ ] **Inactive players get no compensation points (also PHP).** A player who has not played in any of the last
+- [ ] **Inactive players get no compensation points (also PHP).** Done in Rinkside's domain layer
+      (`compensationCandidates`, with tests); the PHP app and the screens are left. A player who has not played in any of the last
       four official closed tournaments is inactive and gets no compensation. Playing a tournament resets this.
       Settle the edge cases with tests: the window is the four tournaments before the one being closed, and a
       disqualified tournament does not count as playing.
