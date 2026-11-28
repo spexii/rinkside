@@ -21,7 +21,9 @@ formats and middle groups.
 
 Next, following [docs/architecture.md](docs/architecture.md):
 
-- [ ] Database schema (Drizzle) and migrations, from [docs/spec/domain-model.md](docs/spec/domain-model.md).
+- [x] Database schema (Drizzle) and the first migration, from [docs/spec/domain-model.md](docs/spec/domain-model.md).
+- [ ] Auth tables (Better Auth), with the optional link of a user to a player.
+- [ ] Run the migrations when the container starts (the image has no dev dependencies, so a small migration command).
 - [ ] The service layer that uses the domain and checks permissions.
 - [ ] A script that moves the data of the source app (MySQL dump) to the new schema.
 - [ ] Auth (Better Auth), the setup page, the first screens, then the `/api/v1` API.

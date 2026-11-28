@@ -74,8 +74,17 @@ All of them take a random source as a parameter (seeded in tests), as the source
 
 ## Data
 
-- The schema follows [domain-model](spec/domain-model.md). Changes already decided: points are computed, users
-  can be linked to players, use enums for `game_type` and `win_type`, store money-like constants as settings.
+- The schema is in `src/db/schema` (Drizzle), the migrations in `drizzle/`, and it follows
+  [domain-model](spec/domain-model.md). Changes made from the source app: game points are not stored (they are worked
+  out from the score, the win type and the points system of the tournament), the points system is a setting of the
+  tournament, the tournament entry is its own table (`tournament_entries`), games refer to the entries through a
+  composite foreign key, the results of a tournament are by player (a player who missed a tournament can have compensation
+  points without an entry), and the top scorers and the settings of the site have their own tables instead of a comma
+  separated list.
+- A player is the identity of an entry in the domain layer (`EntryId` is the id of the player). The table of entries is
+  where a "team of real people" would come in later.
+- The tests of the database (`src/db/database.test.ts`) run the migrations on a new database and check the rules. They
+  need a PostgreSQL server, set `TEST_DATABASE_URL`, and are skipped without it. CI has one.
 - Media files live on disk (or object storage) behind a `FileStorage` interface: local directory by default,
   S3-compatible as an option. The database stores keys, not paths.
 - Migrations are generated files that run on deploy, with a clear command, never silently on every start of a
