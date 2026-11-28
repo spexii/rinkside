@@ -22,7 +22,12 @@ formats and middle groups.
 Next, following [docs/architecture.md](docs/architecture.md):
 
 - [x] Database schema (Drizzle) and the first migration, from [docs/spec/domain-model.md](docs/spec/domain-model.md).
-- [ ] Auth tables (Better Auth), with the optional link of a user to a player.
+- [x] Auth tables and configuration (Better Auth): username or email with a password, no sign-up, roles user, moderator
+  and admin, ban, and the optional link of a user to a player. The route is `/api/auth/*`.
+- [ ] Policy module: what each role may do (the roles are stored, the permissions are not decided yet).
+- [ ] The "login required to view" site setting, and the setup page that makes the first admin (`createUser` is ready).
+- [ ] Admin screens for users: make an account, set a password, change the role, link a player, ban.
+- [ ] Mail is optional: password reset and email verification only when SMTP is set up. Until then an admin resets.
 - [ ] Run the migrations when the container starts (the image has no dev dependencies, so a small migration command).
 - [ ] The service layer that uses the domain and checks permissions.
 - [ ] Standings and ranking must not crash on a closed draw: old data can have one (an import found it), and the

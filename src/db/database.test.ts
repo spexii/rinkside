@@ -1,9 +1,7 @@
-import { Pool } from "pg";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as schema from "./schema";
+import { createTestDatabase } from "./testDatabase";
 
 /**
  * Runs the migrations on a new database and checks the rules the schema keeps: the foreign keys, the unique pairs and
@@ -13,26 +11,16 @@ import * as schema from "./schema";
 const adminUrl = process.env.TEST_DATABASE_URL;
 
 describe.skipIf(!adminUrl)("the database", () => {
-  const name = `rinkside_test_${process.pid}_${Date.now()}`;
-  let admin: Pool;
-  let pool: Pool;
-  let db: ReturnType<typeof drizzle<typeof schema>>;
+  let testDb: Awaited<ReturnType<typeof createTestDatabase>>;
+  let db: typeof testDb.db;
 
   beforeAll(async () => {
-    admin = new Pool({ connectionString: adminUrl });
-    await admin.query(`create database ${name}`);
-
-    const url = new URL(adminUrl!);
-    url.pathname = `/${name}`;
-    pool = new Pool({ connectionString: url.toString() });
-    db = drizzle(pool, { schema, casing: "snake_case" });
-    await migrate(db, { migrationsFolder: "./drizzle" });
+    testDb = await createTestDatabase(adminUrl!);
+    db = testDb.db;
   });
 
   afterAll(async () => {
-    await pool?.end();
-    await admin?.query(`drop database if exists ${name} with (force)`);
-    await admin?.end();
+    await testDb?.drop();
   });
 
   /** A tournament with two players who have entries, and the ids. */

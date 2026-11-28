@@ -102,6 +102,10 @@ All of them take a random source as a parameter (seeded in tests), as the source
 
 ## Roles and visibility
 
+Sign-in is by username or email and a password (Better Auth, `src/auth`). There is no sign-up: an admin makes the
+accounts, and the setup page makes the first admin. A user can be linked to a player. Sending mail is optional, so a
+password is reset by an admin unless SMTP is set up.
+
 Roles stay `user`, `moderator`, `admin` as in the source, defined in the policy module. A site setting chooses
 **public read access** (anyone can view) or members only. The source app is members only, so its install sets
 that. Changes to roles (a player role, tournament-scoped moderators) can come later without touching the domain.

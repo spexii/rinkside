@@ -4,3 +4,4 @@ export * from "./tournaments";
 export * from "./games";
 export * from "./media";
 export * from "./rankings";
+export * from "./auth";
