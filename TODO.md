@@ -35,8 +35,9 @@ Next, following [docs/architecture.md](docs/architecture.md):
 - [ ] Mail is optional: password reset and email verification only when SMTP is set up. Until then an admin resets.
 - [x] Run the migrations when the container starts (`docker/entrypoint.sh`, a bundled `migrate.cjs`, a database lock).
 - [ ] The service layer that uses the domain and checks permissions. Started: `src/services` has the context (database,
-  actor, settings) and the reads of tournaments (list, one tournament with its division tables). Next: players, teams,
-  stats, the all-time ranking, the playoff view, then the writes.
+  actor, settings) and the reads of tournaments, players and the all-time ranking, with pages. Next: teams, the stats
+  table, trophies, the playoff bracket view, then the writes.
+- [ ] The ranking settings (weights, compensation points) are the defaults in code: move them to the site settings.
 - [ ] The division tables do not use seeds (the last tie-break). Load the seeds (the all-time ranking before the
   tournament) in the service.
 - [ ] Standings and ranking must not crash on a closed draw: old data can have one (an import found it), and the

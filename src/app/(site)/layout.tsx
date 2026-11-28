@@ -19,6 +19,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         <nav className="mx-auto flex max-w-4xl items-center gap-6 p-4 text-sm">
           <Link href="/" className="text-lg font-bold">{siteName}</Link>
           <Link href="/tournaments" className="underline-offset-4 hover:underline">Tournaments</Link>
+          <Link href="/players" className="underline-offset-4 hover:underline">Players</Link>
+          <Link href="/ranking" className="underline-offset-4 hover:underline">Ranking</Link>
           <span className="ml-auto">
             {actor ? (
               <form action={signOut} className="flex items-center gap-3">
