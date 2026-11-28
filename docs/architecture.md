@@ -87,8 +87,9 @@ All of them take a random source as a parameter (seeded in tests), as the source
   need a PostgreSQL server, set `TEST_DATABASE_URL`, and are skipped without it. CI has one.
 - Media files live on disk (or object storage) behind a `FileStorage` interface: local directory by default,
   S3-compatible as an option. The database stores keys, not paths.
-- Migrations are generated files that run on deploy, with a clear command, never silently on every start of a
-  running container without a lock.
+- Migrations are generated files. The container runs the ones that are missing when it starts (`docker/entrypoint.sh`,
+  a bundled `migrate.cjs`), under a database lock so copies starting together do not collide. Set
+  `MIGRATE_ON_START=false` to run them yourself.
 
 ## API
 

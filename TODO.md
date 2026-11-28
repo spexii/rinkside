@@ -33,7 +33,7 @@ Next, following [docs/architecture.md](docs/architecture.md):
 - [ ] Use the policy in the pages and API as they are built: every service takes the actor and calls `assertCan`.
 - [ ] Admin screens for users: make an account, set a password, change the role, link a player, ban.
 - [ ] Mail is optional: password reset and email verification only when SMTP is set up. Until then an admin resets.
-- [ ] Run the migrations when the container starts (the image has no dev dependencies, so a small migration command).
+- [x] Run the migrations when the container starts (`docker/entrypoint.sh`, a bundled `migrate.cjs`, a database lock).
 - [ ] The service layer that uses the domain and checks permissions.
 - [ ] Standings and ranking must not crash on a closed draw: old data can have one (an import found it), and the
   domain throws on a draw. Reject draws when a game is saved, and decide how bad data that is already there is shown.

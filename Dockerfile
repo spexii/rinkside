@@ -12,7 +12,7 @@ RUN pnpm install --frozen-lockfile
 FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN pnpm build
+RUN pnpm build && pnpm build:migrate
 
 FROM node:26-slim AS runtime
 ENV NODE_ENV=production \
@@ -24,8 +24,11 @@ RUN useradd --system --uid 1001 rinkside
 COPY --from=build --chown=rinkside /app/.next/standalone ./
 COPY --from=build --chown=rinkside /app/.next/static ./.next/static
 COPY --from=build --chown=rinkside /app/public ./public
+COPY --from=build --chown=rinkside /app/.next/migrate.cjs ./migrate.cjs
+COPY --from=build --chown=rinkside /app/drizzle ./drizzle
+COPY --chown=rinkside docker/entrypoint.sh ./entrypoint.sh
 USER rinkside
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
   CMD node -e "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["node", "server.js"]
+CMD ["./entrypoint.sh"]
