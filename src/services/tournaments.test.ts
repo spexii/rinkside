@@ -31,7 +31,7 @@ describe.skipIf(!adminUrl)("reading tournaments", () => {
     const [team] = await db.insert(teams).values({ city: "Boston", name: "Bruins", initials: "BOS" }).returning();
     const [t] = await db
       .insert(tournaments)
-      .values({ name: "Test Cup", place: "Home", console: "PS5", game: "NHL", startDate: "2026-02-01", divisions: 1, closed: true })
+      .values({ name: "Test Cup", place: "Home", console: "PS5", game: "NHL", startDate: "2026-02-01", divisions: 1, closed: true, semifinalsBestOf: 3, finalBestOf: 1 })
       .returning();
     tournamentId = t.id;
     await db.insert(tournaments).values({ name: "Older Cup", place: "Away", console: "PS5", game: "NHL", startDate: "2025-02-01" });
@@ -46,6 +46,9 @@ describe.skipIf(!adminUrl)("reading tournaments", () => {
       game(0, 2, 1, 2, { winType: 3 }),
       game(1, 3, 5, 0, { closed: false }), // scheduled, not played
       { ...game(0, 3, 4, 2), division: 0, gameType: 1 }, // the final
+      { ...game(0, 1, 2, 1), division: 0, gameType: 3 }, // a semifinal series: Ann wins game 1, Bea game 2, game 3 is open
+      { ...game(1, 0, 3, 2), division: 0, gameType: 3 },
+      { ...game(0, 1, 0, 0, { closed: false }), division: 0, gameType: 3 },
     ]);
     await db.insert(tournamentResults).values({ tournamentId, playerId: ids[0], rank: 1, points: 1200 });
   });
@@ -78,11 +81,17 @@ describe.skipIf(!adminUrl)("reading tournaments", () => {
     expect(division.rows[1].team).toBeNull();
   });
 
-  it("keeps the playoff games and the results apart from the table", async () => {
+  it("groups the playoff games into rounds and series, and keeps the results apart from the table", async () => {
     const view = await getTournament(context(user), tournamentId);
 
-    expect(view!.playoffGames).toHaveLength(1);
-    expect(view!.playoffGames[0]).toMatchObject({ gameType: 1, home: { name: "Ann Test" }, away: { name: "Dan Test" }, homeScore: 4 });
+    // The semifinal is a best of 3 that Ann leads 1-1 with a game to play, the final is a single game
+    expect(view!.playoffRounds.map((r) => [r.gameType, r.bestOf, r.series.length])).toEqual([[3, 3, 1], [1, 1, 1]]);
+    const [semifinal] = view!.playoffRounds[0].series;
+    expect(semifinal).toMatchObject({ first: { name: "Ann Test", wins: 1 }, second: { name: "Bea Test", wins: 1 }, winnerId: null });
+    expect(semifinal.games).toHaveLength(3);
+    const [final] = view!.playoffRounds[1].series;
+    expect(final).toMatchObject({ first: { name: "Ann Test", wins: 1 }, second: { name: "Dan Test", wins: 0 }, winnerId: ids[0] });
+    expect(final.games[0]).toMatchObject({ homeScore: 4 });
     expect(view!.results).toEqual([expect.objectContaining({ rank: 1, name: "Ann Test", points: 1200 })]);
     expect(view!.entries).toHaveLength(4);
   });

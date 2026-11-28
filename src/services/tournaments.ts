@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { games, players, teams, tournamentEntries, tournamentResults, tournaments } from "@/db/schema";
 import { GameType } from "@/domain/playoffs/gameType";
+import { decideSeries } from "@/domain/playoffs/series";
 import type { WinType } from "@/domain/scoring/points";
 import { divisionTable, type StandingsGame, type TableRow } from "@/domain/standings/divisionTable";
 import { require, type ServiceContext } from "./context";
@@ -83,13 +84,31 @@ export interface GameView {
   playedOn: string | null;
 }
 
+export interface SeriesView {
+  first: { playerId: number; name: string; wins: number };
+  second: { playerId: number; name: string; wins: number };
+  /** The player who won the series, null while it is open. */
+  winnerId: number | null;
+  games: GameView[];
+}
+
+export interface PlayoffRound {
+  gameType: number;
+  /** The length of the series, 1 for a single game. */
+  bestOf: number;
+  series: SeriesView[];
+}
+
+/** The rounds from the first to the last. */
+const ROUND_ORDER = [GameType.WildCard, GameType.Eighthfinal, GameType.Quarterfinal, GameType.Semifinal, GameType.BronzeGame, GameType.Final];
+
 export interface TournamentView {
   tournament: typeof tournaments.$inferSelect;
   entries: EntryView[];
   /** The tables of the divisions, best first. Empty until entries have a division. */
   divisions: { division: number; rows: TableRowView[]; gamesPlayed: number; gamesTotal: number }[];
-  /** The playoff games, in the order they were made. */
-  playoffGames: GameView[];
+  /** The playoff rounds, the first round first and the final last. A round that has no games is left out. */
+  playoffRounds: PlayoffRound[];
   /** The final places of a closed tournament. */
   results: { rank: number; playerId: number; name: string; points: number; compensation: boolean; disqualified: boolean }[];
 }
@@ -179,6 +198,37 @@ export async function getTournament(context: ServiceContext, id: number): Promis
     playedOn: g.playedOn,
   });
 
+  const bestOfOf = (type: GameType): number =>
+    ({
+      [GameType.WildCard]: tournament.wildCardBestOf,
+      [GameType.Eighthfinal]: tournament.eighthfinalsBestOf,
+      [GameType.Quarterfinal]: tournament.quarterfinalsBestOf,
+      [GameType.Semifinal]: tournament.semifinalsBestOf,
+      [GameType.BronzeGame]: tournament.bronzeGameBestOf,
+      [GameType.Final]: tournament.finalBestOf,
+      [GameType.RegularSeason]: null,
+    })[type] ?? 1;
+
+  const playoffRounds: PlayoffRound[] = ROUND_ORDER.flatMap((type) => {
+    const roundGames = gameRows.filter((g) => g.gameType === type && !g.voided);
+    if (roundGames.length === 0) return [];
+    const bestOf = bestOfOf(type);
+    const decided = decideSeries(
+      roundGames.map((g) => ({ id: g.id, gameType: type, home: g.homePlayerId, away: g.awayPlayerId, homeScore: g.homeScore, awayScore: g.awayScore, closed: g.closed })),
+      bestOf,
+    );
+
+    const series = decided.map((s): SeriesView => {
+      const own = roundGames.filter((g) => (g.homePlayerId === s.first && g.awayPlayerId === s.second) || (g.homePlayerId === s.second && g.awayPlayerId === s.first));
+      const winsOf = (playerId: number) =>
+        own.filter((g) => g.closed && g.homeScore !== g.awayScore && (g.homeScore > g.awayScore ? g.homePlayerId : g.awayPlayerId) === playerId).length;
+      const person = (playerId: number) => ({ playerId, name: byPlayer.get(playerId)?.name ?? "?", wins: winsOf(playerId) });
+      return { first: person(s.first), second: person(s.second), winnerId: s.winner, games: own.map(gameView) };
+    });
+
+    return [{ gameType: type, bestOf, series }];
+  });
+
   const resultRows = await db
     .select({
       rank: tournamentResults.rank,
@@ -198,7 +248,7 @@ export async function getTournament(context: ServiceContext, id: number): Promis
     tournament,
     entries,
     divisions,
-    playoffGames: gameRows.filter((g) => g.gameType !== GameType.RegularSeason).map(gameView),
+    playoffRounds,
     results: resultRows.map((r) => ({
       rank: r.rank,
       playerId: r.playerId,

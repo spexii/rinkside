@@ -3,7 +3,6 @@ import { guarded, requestContext } from "@/app/serviceContext";
 import { getTournament } from "@/services/tournaments";
 
 const ROUNDS: Record<number, string> = { 99: "Wild card", 5: "Eighthfinals", 4: "Quarterfinals", 3: "Semifinals", 2: "Bronze game", 1: "Final" };
-const ROUND_ORDER = [99, 5, 4, 3, 2, 1];
 const WIN_SUFFIX: Record<number, string> = { 2: " OT", 3: " SO", 4: " (walkover)" };
 
 export default async function TournamentPage({ params }: PageProps<"/tournaments/[id]">) {
@@ -75,20 +74,38 @@ export default async function TournamentPage({ params }: PageProps<"/tournaments
         </section>
       ))}
 
-      {ROUND_ORDER.filter((type) => view.playoffGames.some((g) => g.gameType === type)).map((type) => (
-        <section key={type}>
-          <h2 className="mb-2 text-xl font-semibold">{ROUNDS[type]}</h2>
-          <ul className="flex flex-col gap-1 text-sm">
-            {view.playoffGames.filter((g) => g.gameType === type).map((g) => (
-              <li key={g.id} className="flex gap-3">
-                <span className="w-1/3 text-right">{g.home.name}</span>
-                <span className="font-mono">{g.closed ? `${g.homeScore} – ${g.awayScore}${WIN_SUFFIX[g.winType] ?? ""}` : "not played"}</span>
-                <span>{g.away.name}</span>
-              </li>
-            ))}
-          </ul>
+      {view.playoffRounds.length > 0 && (
+        <section className="flex flex-col gap-6">
+          <h2 className="text-xl font-semibold">Playoffs</h2>
+          {view.playoffRounds.map((round) => (
+            <div key={round.gameType}>
+              <h3 className="mb-2 font-semibold">
+                {ROUNDS[round.gameType]}
+                {round.bestOf > 1 && <span className="ml-2 text-sm font-normal opacity-70">best of {round.bestOf}</span>}
+              </h3>
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {round.series.map((s) => (
+                  <li key={`${s.first.playerId}-${s.second.playerId}`} className="rounded border border-current/15 p-3 text-sm">
+                    {[s.first, s.second].map((p) => (
+                      <div key={p.playerId} className={`flex justify-between ${s.winnerId === p.playerId ? "font-bold" : s.winnerId !== null ? "opacity-60" : ""}`}>
+                        <span>{p.name}</span>
+                        <span className="font-mono">{p.wins}</span>
+                      </div>
+                    ))}
+                    <ul className="mt-2 border-t border-current/10 pt-2 text-xs opacity-70">
+                      {s.games.map((g) => (
+                        <li key={g.id}>
+                          {g.home.name} {g.closed ? `${g.homeScore} – ${g.awayScore}${WIN_SUFFIX[g.winType] ?? ""}` : "–"} {g.away.name}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </section>
-      ))}
+      )}
 
       {view.entries.length === 0 && <p className="opacity-70">No players yet.</p>}
     </main>
