@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import type { FormState } from "@/app/formState";
-import { changeEntries } from "../../actions";
+import { changeEntries, runTournamentTool } from "../../actions";
 
 const input = "rounded border border-current/30 bg-transparent p-1 text-sm";
 
@@ -40,7 +40,7 @@ export function EntryRow({
   tournamentId, entry, teams, divisions,
 }: {
   tournamentId: number;
-  entry: { playerId: number; name: string; division: number; teamId: number | null; disqualified: boolean };
+  entry: { playerId: number; name: string; division: number; teamId: number | null; disqualified: boolean; pickOrder: number | null };
   teams: Option[];
   divisions: number;
 }) {
@@ -50,6 +50,7 @@ export function EntryRow({
       <input type="hidden" name="id" value={tournamentId} />
       <input type="hidden" name="playerId" value={entry.playerId} />
       <span className="w-48 font-medium">{entry.name}</span>
+      <span className="w-12 text-sm opacity-70">{entry.pickOrder ? `Pick ${entry.pickOrder}` : ""}</span>
       <select name="division" defaultValue={entry.division} className={input}>
         <option value="0">Not assigned</option>
         {Array.from({ length: divisions }, (_, i) => <option key={i} value={i + 1}>Division {i + 1}</option>)}
@@ -61,6 +62,21 @@ export function EntryRow({
       <label className="flex items-center gap-1 text-sm"><input type="checkbox" name="disqualified" defaultChecked={entry.disqualified} /> Disqualified</label>
       <button name="intent" value="save" disabled={pending} className="rounded border border-current/40 px-3 py-1 text-sm disabled:opacity-60">Save</button>
       <button name="intent" value="remove" disabled={pending} className="rounded border border-red-600 px-3 py-1 text-sm text-red-600 disabled:opacity-60">Remove</button>
+      <Error state={state} />
+    </form>
+  );
+}
+
+export function Tools({ tournamentId }: { tournamentId: number }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(runTournamentTool, {});
+  const button = "rounded border border-current/40 px-3 py-1 text-sm disabled:opacity-60";
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-2">
+      <input type="hidden" name="id" value={tournamentId} />
+      <button name="intent" value="generate" disabled={pending} className={button}>Make the schedule</button>
+      <button name="intent" value="clear" disabled={pending} className={button}>Clear the schedule</button>
+      <button name="intent" value="draw" disabled={pending} className={button}>Draw the pick order</button>
+      {state.message && <p role="status" className="text-sm">{state.message}</p>}
       <Error state={state} />
     </form>
   );

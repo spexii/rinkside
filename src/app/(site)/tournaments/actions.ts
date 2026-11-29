@@ -1,8 +1,10 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { attempt, field, idOf, type FormState } from "@/app/formState";
 import { requestContext } from "@/app/serviceContext";
+import { clearSchedule, drawPickOrder, generateSchedule } from "@/services/schedule";
 import { addEntry, createTournament, deleteTournament, removeEntry, updateEntry, updateTournament, type TournamentInput } from "@/services/tournamentAdmin";
 
 const number = (form: FormData, name: string): number | null => {
@@ -78,4 +80,20 @@ export async function changeEntries(_state: FormState, form: FormData): Promise<
       });
     }
   });
+}
+
+/** The schedule and the pick order: the intent is "generate", "clear" or "draw". The message says what was done. */
+export async function runTournamentTool(_state: FormState, form: FormData): Promise<FormState> {
+  const id = idOf(form);
+  const intent = field(form, "intent");
+  let done = "";
+  const state = await attempt(async () => {
+    const context = await requestContext();
+    if (intent === "generate") done = `${await generateSchedule(context, id)} games made.`;
+    else if (intent === "clear") done = `${await clearSchedule(context, id)} games deleted.`;
+    else if (intent === "draw") done = `The pick order was drawn for ${(await drawPickOrder(context, id)).length} players.`;
+  });
+  if (state.error) return state;
+  revalidatePath(`/tournaments/${id}`, "layout");
+  return { message: done };
 }

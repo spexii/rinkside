@@ -36,7 +36,7 @@ Next, following [docs/architecture.md](docs/architecture.md):
 - [x] Run the migrations when the container starts (`docker/entrypoint.sh`, a bundled `migrate.cjs`, a database lock).
 - [ ] The service layer that uses the domain and checks permissions. Started: `src/services` has the context (database,
   actor, settings) and the reads of tournaments, players and the all-time ranking, with pages. Also teams, the stats table
-  and the trophies. The playoff rounds and series are shown too. Writes: players and teams (add, edit, delete) are done; tournaments and entries are done too; next games, the lottery and schedule, closing.
+  and the trophies. The playoff rounds and series are shown too. Writes: players and teams (add, edit, delete) are done; tournaments and entries are done too; the schedule and the pick order lottery too; next entering games, playoffs, closing.
 - [ ] Stats: split by tournament, filter disqualified players, and a differential test of `playerStats` against the PHP
   stats (the formulas were ported by reading the code).
 - [ ] The ranking settings (weights, compensation points) are the defaults in code: move them to the site settings.

@@ -4,6 +4,8 @@ import { InUse, InvalidInput } from "@/services/errors";
 
 export interface FormState {
   error?: string;
+  /** What was done, for a change that stays on the page. */
+  message?: string;
 }
 
 /** Runs a change from a form: a bad input or a thing in use comes back as a message, a missing right goes to sign in. */

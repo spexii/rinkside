@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { guarded, requestContext } from "@/app/serviceContext";
 import { players, teams, tournamentEntries, tournaments } from "@/db/schema";
 import { require } from "@/services/context";
-import { AddEntry, EntryRow } from "./EntryForms";
+import { AddEntry, EntryRow, Tools } from "./EntryForms";
 
 export const metadata = { title: "Entries" };
 
@@ -18,7 +18,7 @@ export default async function EntriesPage({ params }: PageProps<"/tournaments/[i
     const [t] = await db.select().from(tournaments).where(eq(tournaments.id, id));
     if (!t) return null;
     const entries = await db
-      .select({ playerId: players.id, first: players.firstName, last: players.lastName, division: tournamentEntries.division, teamId: tournamentEntries.teamId, disqualified: tournamentEntries.disqualified })
+      .select({ playerId: players.id, first: players.firstName, last: players.lastName, division: tournamentEntries.division, teamId: tournamentEntries.teamId, disqualified: tournamentEntries.disqualified, pickOrder: tournamentEntries.pickOrder })
       .from(tournamentEntries)
       .innerJoin(players, eq(players.id, tournamentEntries.playerId))
       .where(eq(tournamentEntries.tournamentId, id))
@@ -43,6 +43,7 @@ export default async function EntriesPage({ params }: PageProps<"/tournaments/[i
       ) : (
         <>
           <p className="text-sm opacity-70">{entries.length} entries{t.playerLimit ? ` of ${t.playerLimit}` : ""}.</p>
+          <Tools tournamentId={t.id} />
           <AddEntry
             tournamentId={t.id}
             divisions={t.divisions}
@@ -56,7 +57,7 @@ export default async function EntriesPage({ params }: PageProps<"/tournaments/[i
                 tournamentId={t.id}
                 divisions={t.divisions}
                 teams={teamOptions}
-                entry={{ playerId: e.playerId, name: `${e.first} ${e.last}`, division: e.division, teamId: e.teamId, disqualified: e.disqualified }}
+                entry={{ playerId: e.playerId, name: `${e.first} ${e.last}`, division: e.division, teamId: e.teamId, disqualified: e.disqualified, pickOrder: e.pickOrder }}
               />
             ))}
           </div>
