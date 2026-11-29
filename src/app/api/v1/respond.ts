@@ -1,0 +1,46 @@
+import { requestContext } from "@/app/serviceContext";
+import { Forbidden } from "@/policy/policy";
+import type { ServiceContext } from "@/services/context";
+import { InUse, InvalidInput } from "@/services/errors";
+
+/** The JSON body of every error: `{ "error": { "code", "message" } }`. */
+function problem(status: number, code: string, message: string): Response {
+  return Response.json({ error: { code, message } }, { status });
+}
+
+/** Turns what a service throws into a response. Anything else is a bug, so it is a 500 that says nothing more. */
+export function errorResponse(error: unknown): Response {
+  if (error instanceof Forbidden) {
+    return error.signedIn ? problem(403, "forbidden", "You may not do this.") : problem(401, "unauthorized", "Sign in first.");
+  }
+  if (error instanceof InvalidInput) return problem(400, "invalid_input", error.message);
+  if (error instanceof InUse) return problem(409, "in_use", error.message);
+  console.error(error);
+  return problem(500, "server_error", "Something went wrong.");
+}
+
+export const notFound = () => problem(404, "not_found", "Not found.");
+
+/** Reads the id of a path: a positive whole number, or null. */
+export function parseId(text: string): number | null {
+  return /^[1-9]\d{0,9}$/.test(text) ? Number(text) : null;
+}
+
+/** Runs a read as the person of the request. `null` is a 404, a throw is mapped by `errorResponse`. */
+export async function respond<T>(read: (context: ServiceContext) => Promise<T | null>): Promise<Response> {
+  try {
+    const data = await read(await requestContext());
+    return data === null ? notFound() : Response.json({ data });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+/** For routes with an id in the path: a bad id is a 404 without touching the database. */
+export async function respondById<T>(
+  params: Promise<{ id: string }>,
+  read: (context: ServiceContext, id: number) => Promise<T | null>,
+): Promise<Response> {
+  const id = parseId((await params).id);
+  return id === null ? notFound() : respond((context) => read(context, id));
+}

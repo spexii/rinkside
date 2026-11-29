@@ -42,7 +42,8 @@ Next, following [docs/architecture.md](docs/architecture.md):
 - [ ] The ranking settings (weights, compensation points) are the defaults in code: move them to the site settings.
 - [ ] Standings and ranking must not crash on a closed draw: old data can have one (an import found it), and the
   domain throws on a draw. Saving a game rejects draws now; decide how bad data that is already there is shown.
-- [ ] Auth (Better Auth), the setup page, the first screens, then the `/api/v1` API.
+- [x] Auth (Better Auth), the setup page, the first screens.
+- [~] `/api/v1`: the read side and the OpenAPI document are done (session cookie). Still to do: API tokens for other apps, the write side, typed response schemas in the OpenAPI document.
 
 ## Rules and settings to build (decided)
 

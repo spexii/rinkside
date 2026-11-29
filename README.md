@@ -53,6 +53,8 @@ docker compose up -d --build
 
 Health check: `http://localhost:3000/api/v1/health`.
 
+The read API is under `/api/v1` (tournaments, players, teams, stats, trophies, ranking) and is described at `/api/v1/openapi.json`. It uses the session cookie of a signed-in user, so who may read follows the site setting; tokens for other apps and writes through the API are still to come.
+
 The planned design is in [docs/architecture.md](docs/architecture.md), the behaviour to build in [docs/spec](docs/spec/README.md).
 
 ## License

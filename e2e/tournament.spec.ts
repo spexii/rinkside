@@ -176,3 +176,26 @@ test("an admin makes a user, who can read but not change anything", async ({ pag
     expect(response?.status(), path).toBe(404);
   }
 });
+
+test("the API answers a signed-in user, and refuses somebody who is not", async ({ page, request }) => {
+  // Without a session
+  const refused = await request.get("/api/v1/tournaments");
+  expect(refused.status()).toBe(401);
+  expect(await refused.json()).toEqual({ error: { code: "unauthorized", message: "Sign in first." } });
+  expect((await request.get("/api/v1/health")).status()).toBe(200);
+  expect((await (await request.get("/api/v1/openapi.json")).json()).openapi).toBe("3.1.0");
+
+  // With the session cookie of the page
+  await signIn(page, "una", "una-password-1");
+  const list = await page.request.get("/api/v1/tournaments");
+  expect(list.status()).toBe(200);
+  const { data } = await list.json();
+  expect(data).toHaveLength(1);
+  expect(data[0].name).toBe("Opening Cup");
+
+  expect((await page.request.get(`/api/v1/tournaments/${data[0].id}`)).status()).toBe(200);
+  expect((await page.request.get("/api/v1/tournaments/999999")).status()).toBe(404);
+  expect((await page.request.get("/api/v1/tournaments/abc")).status()).toBe(404);
+  expect((await page.request.get("/api/v1/stats?phase=nope")).status()).toBe(400);
+  expect((await page.request.get("/api/v1/players")).status()).toBe(200);
+});
