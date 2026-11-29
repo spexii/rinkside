@@ -2,6 +2,7 @@ import { count, eq, or } from "drizzle-orm";
 import { games, players, teams, tournamentEntries, tournamentResults } from "@/db/schema";
 import { require, type ServiceContext } from "./context";
 import { InUse, InvalidInput } from "./errors";
+import { isRealDate } from "./validate";
 
 export interface PlayerInput {
   firstName: string;
@@ -21,8 +22,7 @@ function clean(input: PlayerInput) {
   if (nicknames && nicknames.length > 255) throw new InvalidInput("The nicknames can be at most 255 characters.");
   const birthDate = input.birthDate?.trim() || null;
   if (birthDate) {
-    const valid = /^\d{4}-\d{2}-\d{2}$/.test(birthDate) && new Date(`${birthDate}T00:00:00Z`).toISOString().startsWith(birthDate);
-    if (!valid) throw new InvalidInput("The birth date must be a real date, like 1990-05-17.");
+    if (!isRealDate(birthDate)) throw new InvalidInput("The birth date must be a real date, like 1990-05-17.");
   }
   return { firstName, lastName, nicknames, birthDate, additionalInfo: input.additionalInfo?.trim() || null };
 }

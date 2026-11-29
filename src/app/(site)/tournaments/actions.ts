@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { attempt, field, idOf, type FormState } from "@/app/formState";
 import { requestContext } from "@/app/serviceContext";
+import { createGame, deleteGame, reopenGame, saveResult } from "@/services/games";
 import { clearSchedule, drawPickOrder, generateSchedule } from "@/services/schedule";
 import { addEntry, createTournament, deleteTournament, removeEntry, updateEntry, updateTournament, type TournamentInput } from "@/services/tournamentAdmin";
 
@@ -96,4 +97,35 @@ export async function runTournamentTool(_state: FormState, form: FormData): Prom
   if (state.error) return state;
   revalidatePath(`/tournaments/${id}`, "layout");
   return { message: done };
+}
+
+/** The games page: the intent is "save" (closes the game), "reopen", "delete" or "add". */
+export async function changeGames(_state: FormState, form: FormData): Promise<FormState> {
+  const tournamentId = idOf(form);
+  const gameId = Number(form.get("gameId"));
+  const intent = field(form, "intent");
+  const state = await attempt(async () => {
+    const context = await requestContext();
+    if (intent === "save") {
+      await saveResult(context, gameId, {
+        homeScore: number(form, "homeScore") ?? NaN,
+        awayScore: number(form, "awayScore") ?? NaN,
+        winType: number(form, "winType") ?? 1,
+        closed: true,
+        playedOn: new Date().toISOString().slice(0, 10),
+      });
+    } else if (intent === "reopen") await reopenGame(context, gameId);
+    else if (intent === "delete") await deleteGame(context, gameId);
+    else if (intent === "add") {
+      await createGame(context, tournamentId, {
+        gameType: number(form, "gameType") ?? 0,
+        division: number(form, "division") ?? 0,
+        homePlayerId: number(form, "homePlayerId") ?? NaN,
+        awayPlayerId: number(form, "awayPlayerId") ?? NaN,
+      });
+    }
+  });
+  if (state.error) return state;
+  revalidatePath(`/tournaments/${tournamentId}`, "layout");
+  return {};
 }

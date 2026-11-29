@@ -1,0 +1,214 @@
+import { and, asc, eq } from "drizzle-orm";
+import { games, players, tournamentEntries, tournaments } from "@/db/schema";
+import { GameType } from "@/domain/playoffs/gameType";
+import { WinType } from "@/domain/scoring/points";
+import { require, type ServiceContext } from "./context";
+import { InUse, InvalidInput } from "./errors";
+import { isRealDate } from "./validate";
+
+/** The optional stats of a game, for the home and the away player. */
+export interface SideStats {
+  shots?: number | null;
+  hits?: number | null;
+  faceoffsWon?: number | null;
+  penaltyMinutes?: number | null;
+  powerPlayGoals?: number | null;
+  powerPlays?: number | null;
+}
+
+export interface GameResult {
+  homeScore: number;
+  awayScore: number;
+  winType: WinType;
+  /** True when the result is final. A game that is not closed is still to be played. */
+  closed: boolean;
+  voided?: boolean;
+  playedOn?: string | null;
+  additionalInfo?: string | null;
+  home?: SideStats;
+  away?: SideStats;
+}
+
+const STAT_FIELDS = ["shots", "hits", "faceoffsWon", "penaltyMinutes", "powerPlayGoals", "powerPlays"] as const;
+const WIN_TYPES = [WinType.Regulation, WinType.Overtime, WinType.Shootout, WinType.Walkover];
+
+function score(value: number, what: string) {
+  if (!Number.isInteger(value) || value < 0 || value > 99) throw new InvalidInput(`The ${what} is a whole number from 0 to 99.`);
+}
+
+function cleanResult(r: GameResult) {
+  score(r.homeScore, "home score");
+  score(r.awayScore, "away score");
+  if (!WIN_TYPES.includes(r.winType)) throw new InvalidInput("Unknown way the game was decided.");
+  if (r.closed && r.winType !== WinType.Walkover) {
+    if (r.homeScore === r.awayScore) throw new InvalidInput("A game cannot end in a draw.");
+    // An overtime or shootout game is decided by a single goal
+    if (r.winType !== WinType.Regulation && Math.abs(r.homeScore - r.awayScore) !== 1) {
+      throw new InvalidInput("A game decided in overtime or a shootout is won by one goal.");
+    }
+  }
+  if (r.winType === WinType.Walkover && !r.closed) throw new InvalidInput("A walkover is a final result.");
+  const playedOn = r.playedOn?.trim() || null;
+  if (playedOn && !isRealDate(playedOn)) {
+    throw new InvalidInput("The date must be a real date, like 2026-03-14.");
+  }
+
+  const side = (stats: SideStats | undefined, prefix: "home" | "away") => {
+    const out: Record<string, number | null> = {};
+    for (const field of STAT_FIELDS) {
+      const value = stats?.[field] ?? null;
+      if (value !== null && (!Number.isInteger(value) || value < 0 || value > 9999)) throw new InvalidInput(`The ${field} is a whole number from 0 up.`);
+      out[`${prefix}${field[0].toUpperCase()}${field.slice(1)}`] = value;
+    }
+    return out;
+  };
+
+  return {
+    homeScore: r.homeScore,
+    awayScore: r.awayScore,
+    winType: r.winType,
+    closed: r.closed,
+    voided: r.voided ?? false,
+    playedOn,
+    additionalInfo: r.additionalInfo?.trim() || null,
+    ...side(r.home, "home"),
+    ...side(r.away, "away"),
+  } as Pick<typeof games.$inferInsert, "homeScore" | "awayScore" | "winType" | "closed" | "voided" | "playedOn" | "additionalInfo"> &
+    Record<string, number | null>;
+}
+
+type Tx = Pick<ServiceContext["db"], "select">;
+
+async function openTournament(tx: Tx, id: number) {
+  const [t] = await tx.select().from(tournaments).where(eq(tournaments.id, id)).for("update");
+  if (!t) throw new InvalidInput("No such tournament.");
+  if (t.closed) throw new InUse("The tournament is closed. An admin has to reopen it first.");
+  return t;
+}
+
+async function gameOf(tx: Tx, id: number) {
+  const [g] = await tx.select().from(games).where(eq(games.id, id));
+  return g ?? null;
+}
+
+export interface NewGame {
+  /** A `GameType`. */
+  gameType: GameType;
+  /** The division of a regular season game, ignored for a playoff game. */
+  division?: number;
+  homePlayerId: number;
+  awayPlayerId: number;
+}
+
+/**
+ * Adds a game by hand: a playoff game, or a regular season game of a manual tournament. Both players must be in the
+ * tournament, and the games take the teams of the entries. The result is entered afterwards.
+ */
+export async function createGame(context: ServiceContext, tournamentId: number, input: NewGame): Promise<number> {
+  require(context, "game:create");
+  return context.db.transaction(async (tx) => {
+    const t = await openTournament(tx, tournamentId);
+    if (!Object.values(GameType).includes(input.gameType)) throw new InvalidInput("Unknown game type.");
+    if (input.homePlayerId === input.awayPlayerId) throw new InvalidInput("A player cannot play themselves.");
+    const regular = input.gameType === GameType.RegularSeason;
+    const division = regular ? (input.division ?? 0) : 0;
+    if (regular && (!Number.isInteger(division) || division < 1 || division > t.divisions)) {
+      throw new InvalidInput(`The division is 1 to ${t.divisions}.`);
+    }
+    const entries = await tx.select().from(tournamentEntries).where(eq(tournamentEntries.tournamentId, tournamentId));
+    const home = entries.find((e) => e.playerId === input.homePlayerId);
+    const away = entries.find((e) => e.playerId === input.awayPlayerId);
+    if (!home || !away) throw new InvalidInput("Both players have to be in the tournament.");
+    const [row] = await tx
+      .insert(games)
+      .values({
+        tournamentId,
+        division,
+        gameType: input.gameType,
+        homePlayerId: home.playerId,
+        awayPlayerId: away.playerId,
+        homeTeamId: home.teamId,
+        awayTeamId: away.teamId,
+      })
+      .returning({ id: games.id });
+    return row.id;
+  });
+}
+
+/** Saves the result of a game, closing it or not. Returns false when there is no such game. */
+export async function saveResult(context: ServiceContext, gameId: number, result: GameResult): Promise<boolean> {
+  require(context, "game:edit");
+  const values = cleanResult(result);
+  return context.db.transaction(async (tx) => {
+    const game = await gameOf(tx, gameId);
+    if (!game) return false;
+    await openTournament(tx, game.tournamentId);
+    await tx.update(games).set({ ...values, updatedAt: new Date() }).where(eq(games.id, gameId));
+    return true;
+  });
+}
+
+/** Opens a closed game again, so its result can be changed. */
+export async function reopenGame(context: ServiceContext, gameId: number): Promise<boolean> {
+  require(context, "game:reopen");
+  return context.db.transaction(async (tx) => {
+    const game = await gameOf(tx, gameId);
+    if (!game) return false;
+    await openTournament(tx, game.tournamentId);
+    await tx.update(games).set({ closed: false, updatedAt: new Date() }).where(eq(games.id, gameId));
+    return true;
+  });
+}
+
+/** Deletes a game that is not closed (reopen it first otherwise), so a result is not lost by a slip. */
+export async function deleteGame(context: ServiceContext, gameId: number): Promise<boolean> {
+  require(context, "game:delete");
+  return context.db.transaction(async (tx) => {
+    const game = await gameOf(tx, gameId);
+    if (!game) return false;
+    await openTournament(tx, game.tournamentId);
+    if (game.closed) throw new InUse("The game has a final result. Reopen it before deleting.");
+    await tx.delete(games).where(eq(games.id, gameId));
+    return true;
+  });
+}
+
+export interface GameRow {
+  id: number;
+  division: number;
+  gameType: number;
+  cycle: number;
+  home: { playerId: number; name: string };
+  away: { playerId: number; name: string };
+  homeScore: number;
+  awayScore: number;
+  winType: number;
+  closed: boolean;
+  voided: boolean;
+  playedOn: string | null;
+}
+
+/** The games of a tournament in the order they were made (the schedule order): regular season first. */
+export async function listGames(context: ServiceContext, tournamentId: number): Promise<GameRow[]> {
+  require(context, "tournament:view");
+  const rows = await context.db.select().from(games).where(eq(games.tournamentId, tournamentId)).orderBy(asc(games.id));
+  const names = new Map(
+    (await context.db.select().from(players).innerJoin(tournamentEntries, and(eq(tournamentEntries.playerId, players.id), eq(tournamentEntries.tournamentId, tournamentId)))).map(
+      (r) => [r.players.id, `${r.players.firstName} ${r.players.lastName}`] as const,
+    ),
+  );
+  return rows.map((g) => ({
+    id: g.id,
+    division: g.division,
+    gameType: g.gameType,
+    cycle: g.cycle,
+    home: { playerId: g.homePlayerId, name: names.get(g.homePlayerId) ?? "?" },
+    away: { playerId: g.awayPlayerId, name: names.get(g.awayPlayerId) ?? "?" },
+    homeScore: g.homeScore,
+    awayScore: g.awayScore,
+    winType: g.winType,
+    closed: g.closed,
+    voided: g.voided,
+    playedOn: g.playedOn,
+  }));
+}

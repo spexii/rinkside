@@ -3,6 +3,7 @@ import { games, teams, tournamentEntries, tournaments } from "@/db/schema";
 import { FORMAT_IDS, bracketOf, getFormat, type FormatId } from "@/domain/formats";
 import { require, type ServiceContext } from "./context";
 import { InUse, InvalidInput } from "./errors";
+import { isRealDate } from "./validate";
 
 export interface TournamentInput {
   name: string;
@@ -26,7 +27,7 @@ export interface TournamentInput {
   allStats?: boolean;
 }
 
-const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s);
+const isDate = isRealDate;
 const smallInt = (n: number) => Number.isInteger(n) && n >= 0 && n <= 32767;
 
 function clean(input: TournamentInput) {

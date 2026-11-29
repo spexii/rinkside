@@ -34,6 +34,7 @@ describe.skipIf(!adminUrl)("adding and changing players and teams", () => {
     await expect(createPlayer(mod, { firstName: "", lastName: "A" })).rejects.toBeInstanceOf(InvalidInput);
     await expect(createPlayer(mod, { firstName: "A", lastName: "B", birthDate: "1990-02-31" })).rejects.toBeInstanceOf(InvalidInput);
     await expect(createPlayer(mod, { firstName: "A", lastName: "B", birthDate: "17.5.1990" })).rejects.toBeInstanceOf(InvalidInput);
+    await expect(createPlayer(mod, { firstName: "A", lastName: "B", birthDate: "1990-13-01" })).rejects.toBeInstanceOf(InvalidInput);
   });
 
   it("denies players to users and visitors, and deleting to moderators", async () => {
