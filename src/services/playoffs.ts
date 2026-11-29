@@ -11,12 +11,12 @@ import {
 } from "@/db/schema";
 import { getFormat } from "@/domain/formats";
 import { GameType, decideSeries, planNextPlayoffRound, type BestOf, type PlayoffGame } from "@/domain/playoffs";
-import { DEFAULT_RANKING_CONFIG, awardRankingPoints, compensationCandidates, trophiesOf, type PastTournament } from "@/domain/ranking";
+import { awardRankingPoints, compensationCandidates, trophiesOf, type PastTournament } from "@/domain/ranking";
 import { WinType } from "@/domain/scoring/points";
 import { finalRanking, type RankBasis } from "@/domain/standings";
 import { require, type ServiceContext } from "./context";
 import { InUse, InvalidInput } from "./errors";
-import { seedsFor } from "./rankings";
+import { rankingConfig, seedsFor } from "./rankings";
 import { getTournament, type TournamentView } from "./tournaments";
 
 type Tournament = typeof tournaments.$inferSelect;
@@ -185,13 +185,14 @@ export async function previewClosing(context: ServiceContext, tournamentId: numb
   if (ranking.pendingMedalGames.final.length > 0) throw new InvalidInput("The final is not decided yet.");
   if (ranking.pendingMedalGames.bronze.length > 0) throw new InvalidInput("The bronze game is not decided yet. Set its series length and play it.");
 
+  const config = await rankingConfig(db);
   const table = await db.select().from(rankingPoints);
   const byPlace = table.length > 0 ? new Map(table.map((r) => [r.place, r.points])) : null;
   const pointsByPlace = byPlace ?? new Proxy({}, { get: (_, key) => defaultPointsByPlace(Number(key)) }) as Record<number, number>;
 
   const names = new Map(view.entries.map((e) => [e.playerId, e.name]));
   const places = ranking.ranking.map((r) => ({ entry: r.id, rank: r.rank, disqualified: r.disqualified }));
-  const awarded = awardRankingPoints(places, pointsByPlace, DEFAULT_RANKING_CONFIG.compensationPoints);
+  const awarded = awardRankingPoints(places, pointsByPlace, config.compensationPoints);
   const rows: ClosingRow[] = ranking.ranking.map((r) => ({
     playerId: r.id,
     name: names.get(r.id) ?? "?",
@@ -222,7 +223,7 @@ export async function previewClosing(context: ServiceContext, tournamentId: numb
       if (!past.has(r.id)) past.set(r.id, { id: r.id, startDate: new Date(`${r.startDate}T00:00:00Z`), participants: [] });
       past.get(r.id)!.participants.push({ entry: r.playerId, disqualified: r.disqualified });
     }
-    const eligible = compensationCandidates(playing, [...past.values()]).filter((c) => c.eligible);
+    const eligible = compensationCandidates(playing, [...past.values()], config).filter((c) => c.eligible);
     const missing = eligible.length > 0 ? await db.select().from(players).where(inArray(players.id, eligible.map((c) => c.entry))) : [];
     let rank = rows.length + 1;
     for (const c of eligible) {
@@ -231,7 +232,7 @@ export async function previewClosing(context: ServiceContext, tournamentId: numb
         playerId: c.entry,
         name: p ? `${p.firstName} ${p.lastName}` : "?",
         rank: rank++,
-        points: DEFAULT_RANKING_CONFIG.compensationPoints,
+        points: config.compensationPoints,
         compensation: true,
         disqualified: false,
         division: null,

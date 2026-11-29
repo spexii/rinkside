@@ -28,7 +28,7 @@ Next, following [docs/architecture.md](docs/architecture.md):
   rule and a test, and anything else is denied.
 - [x] The "who must sign in to read" site setting (`readAccess`, `members` by default) and the first-run setup page that
   makes the first admin, with a login page and sign-out. Settings are in `src/settings`.
-- [ ] Settings screen for the admin (site name, read access, ranking and lottery settings).
+- [x] Settings screen for the admin (site name, read access, ranking and lottery settings).
 - [ ] End-to-end test (Playwright) of setup, sign-in and sign-out. The pieces are tested, the pages only by hand.
 - [ ] Use the policy in the pages and API as they are built: every service takes the actor and calls `assertCan`.
 - [ ] Admin screens for users: make an account, set a password, change the role, link a player, ban.
@@ -36,7 +36,7 @@ Next, following [docs/architecture.md](docs/architecture.md):
 - [x] Run the migrations when the container starts (`docker/entrypoint.sh`, a bundled `migrate.cjs`, a database lock).
 - [ ] The service layer that uses the domain and checks permissions. Started: `src/services` has the context (database,
   actor, settings) and the reads of tournaments, players and the all-time ranking, with pages. Also teams, the stats table
-  and the trophies. The playoff rounds and series are shown too. Writes: players and teams (add, edit, delete) are done; tournaments and entries are done too; the schedule and the pick order lottery too; entering and closing game results too (stats can be saved by the service, but the form has only the score and how it was decided); playoffs and closing too (seeds are in the standings now); next the settings screens. The middle phase formats, a bronze game left out, and editing the proposed places before closing are not done.
+  and the trophies. The playoff rounds and series are shown too. Writes: players and teams (add, edit, delete) are done; tournaments and entries are done too; the schedule and the pick order lottery too; entering and closing game results too (stats can be saved by the service, but the form has only the score and how it was decided); playoffs and closing too (seeds are in the standings now); the admin screens (users and settings, including the ranking weights, compensation, ranking points and lottery weights) too. The middle phase formats, a bronze game left out, and editing the proposed places before closing are not done.
 - [ ] Stats: split by tournament, filter disqualified players, and a differential test of `playerStats` against the PHP
   stats (the formulas were ported by reading the code).
 - [ ] The ranking settings (weights, compensation points) are the defaults in code: move them to the site settings.
@@ -82,5 +82,3 @@ Each of these should be done right in Rinkside. Where marked, fix them in the PH
         twice. Rinkside lists the entry once, in its playoff place. Decide what a disqualified medalist should get.
       - The code that ranks the quarterfinal losers is commented out ("not in use yet?"). Not ported.
 - [ ] Real migrations instead of hand-run SQL files.
-- [ ] Ranking points by place: the table is empty on a new site, so closing uses 1200 minus 40 per place until an admin
-  edits the table (needs a screen). Compensation points use the default 600 until it is a setting.

@@ -24,6 +24,12 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           <Link href="/stats" className="underline-offset-4 hover:underline">Stats</Link>
           <Link href="/trophies" className="underline-offset-4 hover:underline">Trophies</Link>
           <Link href="/teams" className="underline-offset-4 hover:underline">Teams</Link>
+          {actor?.role === "admin" && (
+            <>
+              <Link href="/admin/users" className="underline-offset-4 hover:underline">Users</Link>
+              <Link href="/admin/settings" className="underline-offset-4 hover:underline">Settings</Link>
+            </>
+          )}
           <span className="ml-auto">
             {actor ? (
               <form action={signOut} className="flex items-center gap-3">

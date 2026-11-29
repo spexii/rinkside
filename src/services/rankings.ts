@@ -1,8 +1,15 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { players, tournamentEntries, tournamentResults, tournaments } from "@/db/schema";
-import { DEFAULT_RANKING_CONFIG, entrySeeds, rankEntries, tournamentsBefore, type RankedTournament, type RankingRow } from "@/domain/ranking/allTimeRanking";
+import { entrySeeds, rankEntries, tournamentsBefore, type RankedTournament, type RankingConfig, type RankingRow } from "@/domain/ranking/allTimeRanking";
+import { readSettings } from "@/settings/settings";
 import { require, type ServiceContext } from "./context";
+
+/** The ranking weights and the compensation points of the site settings. */
+export async function rankingConfig(db: Database): Promise<RankingConfig> {
+  const { rankingWeights, compensationPoints } = await readSettings(db);
+  return { weights: rankingWeights, compensationPoints };
+}
 
 /** The closed official tournaments with the ranking points they gave, the input of the all-time ranking. */
 async function rankedTournaments(db: Database): Promise<RankedTournament[]> {
@@ -46,7 +53,7 @@ export async function getRanking(context: ServiceContext): Promise<RankingView> 
   require(context, "ranking:view");
   const { db } = context;
 
-  const config = DEFAULT_RANKING_CONFIG;
+  const config = await rankingConfig(db);
   const all = await rankedTournaments(db);
   const current = rankEntries(all, { config });
 
@@ -75,7 +82,7 @@ export async function getRanking(context: ServiceContext): Promise<RankingView> 
 
 /** The place of every ranked player, for the player pages. */
 export async function rankByPlayer(db: Database): Promise<Map<number, number>> {
-  const ranking = rankEntries(await rankedTournaments(db), { config: DEFAULT_RANKING_CONFIG });
+  const ranking = rankEntries(await rankedTournaments(db), { config: await rankingConfig(db) });
   return new Map(ranking.filter((r) => r.totalPoints > 0).map((r) => [r.id, r.rank]));
 }
 
@@ -93,5 +100,5 @@ export async function seedsFor(db: Database, tournamentId: number, startDate: st
       .orderBy(asc(tournamentEntries.id))
   ).map((e) => e.playerId);
   const before = tournamentsBefore(await rankedTournaments(db), { id: tournamentId, startDate: new Date(`${startDate}T00:00:00Z`) });
-  return entrySeeds(rankEntries(before, { config: DEFAULT_RANKING_CONFIG, include: registered }), registered);
+  return entrySeeds(rankEntries(before, { config: await rankingConfig(db), include: registered }), registered);
 }

@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, lt, or, sql } from "drizzle-orm";
 import { games, tournamentEntries, tournamentResults, tournaments } from "@/db/schema";
-import { pickOrder } from "@/domain/lottery";
+import { DEFAULT_LOTTERY_CONFIG, pickOrder } from "@/domain/lottery";
+import { readSettings } from "@/settings/settings";
 import { secureRng, type Rng } from "@/domain/random";
 import { repeatCycles, planRoundRobin } from "@/domain/schedule";
 import { require, type ServiceContext } from "./context";
@@ -101,6 +102,7 @@ export async function clearSchedule(context: ServiceContext, tournamentId: numbe
 export async function drawPickOrder(context: ServiceContext, tournamentId: number, rng: Rng = secureRng()): Promise<number[]> {
   require(context, "tournament:lottery");
   const ranks = await rankByPlayer(context.db);
+  const lottery = { ...DEFAULT_LOTTERY_CONFIG, weights: (await readSettings(context.db)).lotteryWeights };
 
   return context.db.transaction(async (tx) => {
     const t = await openTournament(tx, tournamentId);
@@ -131,7 +133,7 @@ export async function drawPickOrder(context: ServiceContext, tournamentId: numbe
     const others = entries.filter((e) => e.playerId !== lastWinner);
     const ranked = others.filter((e) => ranks.has(e.playerId)).sort((a, b) => ranks.get(a.playerId)! - ranks.get(b.playerId)!);
     const unranked = others.filter((e) => !ranks.has(e.playerId));
-    const order = pickOrder({ ranked: ranked.map((e) => e.playerId), unranked: unranked.map((e) => e.playerId), lastWinner }, rng);
+    const order = pickOrder({ ranked: ranked.map((e) => e.playerId), unranked: unranked.map((e) => e.playerId), lastWinner, config: lottery }, rng);
 
     for (const [index, playerId] of order.entries()) {
       await tx

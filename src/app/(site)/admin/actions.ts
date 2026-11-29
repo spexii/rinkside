@@ -1,0 +1,83 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { attempt, field, type FormState } from "@/app/formState";
+import { requestContext } from "@/app/serviceContext";
+import { getAuth } from "@/auth/server";
+import { isRole } from "@/policy/roles";
+import { createAccount, saveRankingPoints, saveSiteSettings, setUserPassword, updateUserAccount } from "@/services/admin";
+import { InvalidInput } from "@/services/errors";
+
+/** A list of numbers written with commas or spaces, such as "1, 0.75, 0.5". */
+function list(text: string, what: string): number[] {
+  const parts = text.split(/[\s,;]+/).filter(Boolean);
+  const numbers = parts.map(Number);
+  if (numbers.some((n) => !Number.isFinite(n))) throw new InvalidInput(`The ${what} must be numbers separated by commas.`);
+  return numbers;
+}
+
+const playerOf = (form: FormData): number | null => {
+  const v = field(form, "playerId").trim();
+  return v === "" ? null : Number(v);
+};
+
+export async function addUser(_state: FormState, form: FormData): Promise<FormState> {
+  const role = field(form, "role");
+  const state = await attempt(async () => {
+    if (!isRole(role)) throw new InvalidInput("Unknown role.");
+    await createAccount(await requestContext(), getAuth(), {
+      name: field(form, "name"),
+      email: field(form, "email"),
+      username: field(form, "username"),
+      password: field(form, "password"),
+      role,
+      playerId: playerOf(form),
+    });
+  });
+  if (!state.error) revalidatePath("/admin/users");
+  return state.error ? state : { message: "The account was made." };
+}
+
+/** The intent is "save" (role, player and ban) or "password". */
+export async function changeUser(_state: FormState, form: FormData): Promise<FormState> {
+  const id = field(form, "userId");
+  const intent = field(form, "intent");
+  let message = "";
+  const state = await attempt(async () => {
+    const context = await requestContext();
+    if (intent === "password") {
+      await setUserPassword(context, getAuth(), id, field(form, "password"));
+      message = "The password was changed and the user signed out.";
+    } else {
+      const role = field(form, "role");
+      if (!isRole(role)) throw new InvalidInput("Unknown role.");
+      await updateUserAccount(context, id, {
+        role,
+        playerId: playerOf(form),
+        banned: form.get("banned") === "on",
+        banReason: field(form, "banReason"),
+      });
+      message = "Saved.";
+    }
+  });
+  revalidatePath("/admin/users");
+  return state.error ? state : { message };
+}
+
+export async function saveSettings(_state: FormState, form: FormData): Promise<FormState> {
+  const readAccess = field(form, "readAccess");
+  const state = await attempt(async () => {
+    const context = await requestContext();
+    if (readAccess !== "members" && readAccess !== "public") throw new InvalidInput("Unknown read access.");
+    await saveSiteSettings(context, {
+      siteName: field(form, "siteName"),
+      readAccess,
+      rankingWeights: list(field(form, "rankingWeights"), "ranking weights"),
+      compensationPoints: Number(field(form, "compensationPoints")),
+      lotteryWeights: list(field(form, "lotteryWeights"), "lottery weights"),
+    });
+    await saveRankingPoints(context, list(field(form, "rankingPoints"), "ranking points"));
+  });
+  revalidatePath("/", "layout");
+  return state.error ? state : { message: "Saved." };
+}

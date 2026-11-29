@@ -29,11 +29,11 @@ describe.skipIf(!adminUrl)("settings and the first run", () => {
 
   it("saves and reads settings, and rejects a value that is not valid", async () => {
     const saved = await updateSettings(testDb.db, { siteName: "Friday League", readAccess: "public" });
-    expect(saved).toEqual({ siteName: "Friday League", readAccess: "public" });
+    expect(saved).toMatchObject({ siteName: "Friday League", readAccess: "public" });
 
     await expect(updateSettings(testDb.db, { readAccess: "everyone" as never })).rejects.toThrow(RangeError);
     await expect(updateSettings(testDb.db, { siteName: "  " })).rejects.toThrow(RangeError);
-    expect(await readSettings(testDb.db)).toEqual({ siteName: "Friday League", readAccess: "public" });
+    expect(await readSettings(testDb.db)).toMatchObject({ siteName: "Friday League", readAccess: "public" });
 
     await updateSettings(testDb.db, { readAccess: "members" });
     expect((await readSettings(testDb.db)).readAccess).toBe("members");
