@@ -37,7 +37,12 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm build
+pnpm build:migrate && pnpm test:e2e   # browser tests, see below
 ```
+
+The browser tests (Playwright) start the built app on a fresh database. Point `E2E_ADMIN_URL` at a PostgreSQL server
+they may create a database in (the same one as `TEST_DATABASE_URL` works), and install a browser once with
+`pnpm exec playwright install chromium`.
 
 Run the whole thing the way it is hosted (the app and PostgreSQL):
 

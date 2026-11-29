@@ -25,3 +25,7 @@ npm-debug.log*
 
 # uploaded media in development
 /media/
+
+# playwright
+/test-results/
+/playwright-report/

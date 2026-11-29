@@ -29,7 +29,7 @@ Next, following [docs/architecture.md](docs/architecture.md):
 - [x] The "who must sign in to read" site setting (`readAccess`, `members` by default) and the first-run setup page that
   makes the first admin, with a login page and sign-out. Settings are in `src/settings`.
 - [x] Settings screen for the admin (site name, read access, ranking and lottery settings).
-- [ ] End-to-end test (Playwright) of setup, sign-in and sign-out. The pieces are tested, the pages only by hand.
+- [x] End-to-end test (Playwright): setup, sign-in and sign-out, a tournament from entries to closing, and what a plain user may do. More flows (settings, bans, player edits) can be added.
 - [ ] Use the policy in the pages and API as they are built: every service takes the actor and calls `assertCan`.
 - [ ] Admin screens for users: make an account, set a password, change the role, link a player, ban.
 - [ ] Mail is optional: password reset and email verification only when SMTP is set up. Until then an admin resets.

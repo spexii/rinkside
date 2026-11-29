@@ -1,0 +1,178 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/** One story: set the site up, run a small tournament from entries to closing, then check what a plain user may do. */
+test.describe.configure({ mode: "serial" });
+
+const ADMIN = { name: "Ada Admin", email: "ada@example.com", username: "ada", password: "correct horse battery" };
+const PLAYERS = [["Alice", "Alpha"], ["Bob", "Beta"], ["Cleo", "Gamma"], ["Dan", "Delta"]];
+
+async function signIn(page: Page, who: string, password: string) {
+  await page.goto("/login");
+  await page.locator('input[name="who"]').fill(who);
+  await page.locator('input[name="password"]').fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+}
+
+async function signOut(page: Page) {
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+}
+
+/** Plays every open game of the page: the home player wins 2-1. */
+async function playOpenGames(page: Page, tournamentId: string) {
+  await page.goto(`/tournaments/${tournamentId}/games`);
+  const open = page.getByRole("button", { name: "Save result" });
+  while ((await open.count()) > 0) {
+    const before = await open.count();
+    const row = page.locator("form").filter({ has: open.first() }).first();
+    await row.locator('input[name="homeScore"]').fill("2");
+    await row.locator('input[name="awayScore"]').fill("1");
+    await row.getByRole("button", { name: "Save result" }).click();
+    await expect(open).toHaveCount(before - 1);
+  }
+}
+
+let tournamentId = "";
+
+test("a new site sends everybody to the setup, and the setup makes the first admin", async ({ page }) => {
+  await page.goto("/tournaments");
+  await expect(page).toHaveURL(/\/setup$/);
+  await page.locator('input[name="siteName"]').fill("E2E League");
+  await page.locator('input[name="name"]').fill(ADMIN.name);
+  await page.locator('input[name="email"]').fill(ADMIN.email);
+  await page.locator('input[name="username"]').fill(ADMIN.username);
+  await page.locator('input[name="password"]').fill(ADMIN.password);
+  await page.locator('input[name="again"]').fill(ADMIN.password);
+  await page.getByRole("button", { name: "Finish setup" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  // The setup is closed now
+  await page.goto("/setup");
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("signing in works by username and by email, and a wrong password is refused", async ({ page }) => {
+  await page.goto("/login");
+  await page.locator('input[name="who"]').fill(ADMIN.username);
+  await page.locator('input[name="password"]').fill("wrong password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.locator("p[role=alert]")).toContainText("Wrong username or password");
+
+  await signIn(page, ADMIN.email, ADMIN.password);
+  await signOut(page);
+  await signIn(page, ADMIN.username, ADMIN.password);
+  await expect(page.getByRole("link", { name: "E2E League" })).toBeVisible();
+});
+
+test("an admin adds players and a team", async ({ page }) => {
+  await signIn(page, ADMIN.username, ADMIN.password);
+  for (const [first, last] of PLAYERS) {
+    await page.goto("/players/new");
+    await page.getByLabel("First name").fill(first);
+    await page.getByLabel("Last name").fill(last);
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("heading", { name: `${first} ${last}` })).toBeVisible();
+  }
+  await page.goto("/teams/new");
+  await page.getByLabel("City").fill("Boston");
+  await page.getByLabel("Name", { exact: true }).fill("Bruins");
+  await page.getByLabel("Initials").fill("bos");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Boston Bruins")).toBeVisible();
+
+  await page.goto("/players");
+  for (const [first, last] of PLAYERS) await expect(page.getByRole("link", { name: `${first} ${last}` })).toBeVisible();
+});
+
+test("a moderator makes a tournament, adds the entries and makes the schedule", async ({ page }) => {
+  await signIn(page, ADMIN.username, ADMIN.password);
+  await page.goto("/tournaments/new");
+  await page.getByLabel("Name", { exact: true }).fill("Opening Cup");
+  await page.getByLabel("Place").fill("The garage");
+  await page.getByLabel("Game", { exact: true }).fill("NHL 26");
+  await page.getByLabel("Start date").fill("2026-03-14");
+  await page.locator('select[name="format"]').selectOption("single_division");
+  await page.getByLabel("Advancing from each division").fill("4");
+  await page.getByLabel("Semifinals").fill("1");
+  await page.getByLabel("Bronze game").fill("1");
+  await page.getByLabel("Final", { exact: true }).fill("1");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { name: "Opening Cup" })).toBeVisible();
+  tournamentId = new URL(page.url()).pathname.split("/").pop()!;
+
+  await page.goto(`/tournaments/${tournamentId}/entries`);
+  for (let i = 0; i < PLAYERS.length; i++) {
+    await page.locator('select[name="playerId"]').first().selectOption({ index: 0 });
+    await page.locator('select[name="division"]').first().selectOption("1");
+    await page.locator('select[name="teamId"]').first().selectOption({ index: 1 });
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(page.getByText(`${i + 1} entries`)).toBeVisible();
+  }
+
+  await page.getByRole("button", { name: "Draw the pick order" }).click();
+  await expect(page.locator("p[role=status]")).toContainText("pick order was drawn for 4 players");
+  await page.getByRole("button", { name: "Make the schedule" }).click();
+  await expect(page.locator("p[role=status]")).toContainText("6 games made");
+});
+
+test("the games are played, the playoffs are made and the tournament is closed", async ({ page }) => {
+  await signIn(page, ADMIN.username, ADMIN.password);
+
+  // Not ready before the games are played
+  await page.goto(`/tournaments/${tournamentId}/close`);
+  await page.getByRole("button", { name: "Make the next playoff round" }).click();
+  await expect(page.locator("p[role=alert]")).toContainText("still to be played");
+
+  await playOpenGames(page, tournamentId);
+  await page.goto(`/tournaments/${tournamentId}/close`);
+  await page.getByRole("button", { name: "Make the next playoff round" }).click();
+  await expect(page.locator("p[role=status]")).toContainText("2 playoff games made");
+
+  await playOpenGames(page, tournamentId);
+  await page.goto(`/tournaments/${tournamentId}/close`);
+  await page.getByRole("button", { name: "Make the next playoff round" }).click();
+  await expect(page.locator("p[role=status]")).toContainText("2 playoff games made");
+
+  await playOpenGames(page, tournamentId);
+  await page.goto(`/tournaments/${tournamentId}/close`);
+  await expect(page.getByText("Final standings if closed now")).toBeVisible();
+  await page.getByRole("button", { name: "Close the tournament" }).click();
+  await expect(page.locator("p[role=status]")).toContainText("The tournament is closed");
+
+  await page.goto(`/tournaments/${tournamentId}`);
+  await expect(page.getByRole("heading", { name: "Final standings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Semifinals" })).toBeVisible();
+  await page.goto("/trophies");
+  await expect(page.getByText("Opening Cup").first()).toBeVisible();
+  await page.goto("/ranking");
+  await expect(page.locator("main")).not.toContainText("No ranking");
+});
+
+test("an admin makes a user, who can read but not change anything", async ({ page }) => {
+  await signIn(page, ADMIN.username, ADMIN.password);
+  await page.goto("/admin/users");
+  await page.getByLabel("Name", { exact: true }).fill("Una User");
+  await page.getByLabel("Email").fill("una@example.com");
+  await page.getByLabel("Username", { exact: true }).fill("una");
+  await page.getByLabel("Password (8 or more)").fill("una-password-1");
+  await page.getByRole("button", { name: "Make the account" }).click();
+  await expect(page.locator("p[role=status]")).toContainText("The account was made");
+  await signOut(page);
+
+  // Nobody signed in: the pages ask for a sign-in
+  await page.goto("/tournaments");
+  await expect(page).toHaveURL(/\/login$/);
+
+  await signIn(page, "una", "una-password-1");
+  await page.goto(`/tournaments/${tournamentId}`);
+  await expect(page.getByRole("heading", { name: "Opening Cup" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Entries" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Settings" })).toHaveCount(0);
+
+  for (const path of ["/players/new", "/tournaments/new", `/tournaments/${tournamentId}/games`, "/admin/users", "/admin/settings"]) {
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(404);
+  }
+});

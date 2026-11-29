@@ -68,7 +68,7 @@ export async function changeEntries(_state: FormState, form: FormData): Promise<
   const tournamentId = idOf(form);
   const playerId = Number(form.get("playerId"));
   const intent = field(form, "intent");
-  return attempt(async () => {
+  const state = await attempt(async () => {
     const context = await requestContext();
     if (intent === "add") {
       await addEntry(context, tournamentId, { playerId, division: number(form, "division") ?? 0, teamId: number(form, "teamId") });
@@ -82,6 +82,9 @@ export async function changeEntries(_state: FormState, form: FormData): Promise<
       });
     }
   });
+  if (state.error) return state;
+  revalidatePath(`/tournaments/${tournamentId}`, "layout");
+  return {};
 }
 
 /** The schedule and the pick order: the intent is "generate", "clear" or "draw". The message says what was done. */
