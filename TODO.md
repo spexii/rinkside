@@ -36,14 +36,12 @@ Next, following [docs/architecture.md](docs/architecture.md):
 - [x] Run the migrations when the container starts (`docker/entrypoint.sh`, a bundled `migrate.cjs`, a database lock).
 - [ ] The service layer that uses the domain and checks permissions. Started: `src/services` has the context (database,
   actor, settings) and the reads of tournaments, players and the all-time ranking, with pages. Also teams, the stats table
-  and the trophies. The playoff rounds and series are shown too. Writes: players and teams (add, edit, delete) are done; tournaments and entries are done too; the schedule and the pick order lottery too; entering and closing game results too (stats can be saved by the service, but the form has only the score and how it was decided); next playoffs, closing the tournament.
+  and the trophies. The playoff rounds and series are shown too. Writes: players and teams (add, edit, delete) are done; tournaments and entries are done too; the schedule and the pick order lottery too; entering and closing game results too (stats can be saved by the service, but the form has only the score and how it was decided); playoffs and closing too (seeds are in the standings now); next the settings screens. The middle phase formats, a bronze game left out, and editing the proposed places before closing are not done.
 - [ ] Stats: split by tournament, filter disqualified players, and a differential test of `playerStats` against the PHP
   stats (the formulas were ported by reading the code).
 - [ ] The ranking settings (weights, compensation points) are the defaults in code: move them to the site settings.
-- [ ] The division tables do not use seeds (the last tie-break). Load the seeds (the all-time ranking before the
-  tournament) in the service.
 - [ ] Standings and ranking must not crash on a closed draw: old data can have one (an import found it), and the
-  domain throws on a draw. Reject draws when a game is saved, and decide how bad data that is already there is shown.
+  domain throws on a draw. Saving a game rejects draws now; decide how bad data that is already there is shown.
 - [ ] Auth (Better Auth), the setup page, the first screens, then the `/api/v1` API.
 
 ## Rules and settings to build (decided)
@@ -84,3 +82,5 @@ Each of these should be done right in Rinkside. Where marked, fix them in the PH
         twice. Rinkside lists the entry once, in its playoff place. Decide what a disqualified medalist should get.
       - The code that ranks the quarterfinal losers is commented out ("not in use yet?"). Not ported.
 - [ ] Real migrations instead of hand-run SQL files.
+- [ ] Ranking points by place: the table is empty on a new site, so closing uses 1200 minus 40 per place until an admin
+  edits the table (needs a screen). Compensation points use the default 600 until it is a setting.

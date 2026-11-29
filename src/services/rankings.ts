@@ -1,7 +1,7 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { players, tournamentResults, tournaments } from "@/db/schema";
-import { DEFAULT_RANKING_CONFIG, rankEntries, tournamentsBefore, type RankedTournament, type RankingRow } from "@/domain/ranking/allTimeRanking";
+import { players, tournamentEntries, tournamentResults, tournaments } from "@/db/schema";
+import { DEFAULT_RANKING_CONFIG, entrySeeds, rankEntries, tournamentsBefore, type RankedTournament, type RankingRow } from "@/domain/ranking/allTimeRanking";
 import { require, type ServiceContext } from "./context";
 
 /** The closed official tournaments with the ranking points they gave, the input of the all-time ranking. */
@@ -77,4 +77,21 @@ export async function getRanking(context: ServiceContext): Promise<RankingView> 
 export async function rankByPlayer(db: Database): Promise<Map<number, number>> {
   const ranking = rankEntries(await rankedTournaments(db), { config: DEFAULT_RANKING_CONFIG });
   return new Map(ranking.filter((r) => r.totalPoints > 0).map((r) => [r.id, r.rank]));
+}
+
+/**
+ * The seed of every entry of a tournament: the place in the all-time ranking as it was before the tournament started
+ * (by start date, then id), and the entries that were not ranked after them in the order they joined. 1 is the best.
+ * It is the last tie-break of the standings and the playoffs.
+ */
+export async function seedsFor(db: Database, tournamentId: number, startDate: string): Promise<Map<number, number>> {
+  const registered = (
+    await db
+      .select({ playerId: tournamentEntries.playerId })
+      .from(tournamentEntries)
+      .where(eq(tournamentEntries.tournamentId, tournamentId))
+      .orderBy(asc(tournamentEntries.id))
+  ).map((e) => e.playerId);
+  const before = tournamentsBefore(await rankedTournaments(db), { id: tournamentId, startDate: new Date(`${startDate}T00:00:00Z`) });
+  return entrySeeds(rankEntries(before, { config: DEFAULT_RANKING_CONFIG, include: registered }), registered);
 }

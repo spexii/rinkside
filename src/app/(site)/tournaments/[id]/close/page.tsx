@@ -1,0 +1,65 @@
+import { eq } from "drizzle-orm";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { guarded, requestContext } from "@/app/serviceContext";
+import { tournaments } from "@/db/schema";
+import { can } from "@/policy/policy";
+import { require } from "@/services/context";
+import { InvalidInput } from "@/services/errors";
+import { previewClosing, type ClosingProposal } from "@/services/playoffs";
+import { ClosingForm } from "./ClosingForm";
+
+export const metadata = { title: "Playoffs and closing" };
+
+export default async function ClosePage({ params }: PageProps<"/tournaments/[id]/close">) {
+  const id = Number((await params).id);
+  if (!Number.isInteger(id) || id < 1) notFound();
+  const data = await guarded(async () => {
+    const context = await requestContext();
+    require(context, "tournament:close");
+    const [t] = await context.db.select().from(tournaments).where(eq(tournaments.id, id));
+    if (!t) return null;
+    let proposal: ClosingProposal | null = null;
+    let problem: string | null = null;
+    if (!t.closed) {
+      try {
+        proposal = await previewClosing(context, id);
+      } catch (error) {
+        if (!(error instanceof InvalidInput)) throw error;
+        problem = error.message;
+      }
+    }
+    return { t, proposal, problem, canReopen: can(context.actor, "tournament:reopen", context.settings) };
+  });
+  if (!data) notFound();
+  const { t, proposal, problem, canReopen } = data;
+
+  return (
+    <main className="flex flex-col gap-6">
+      <header>
+        <h1 className="text-3xl font-bold">Playoffs and closing of {t.name}</h1>
+        <Link href={`/tournaments/${t.id}`} className="text-sm underline-offset-4 hover:underline">Back to the tournament</Link>
+      </header>
+      <ClosingForm tournamentId={t.id} closed={t.closed} canReopen={canReopen} canClose={proposal !== null} />
+      {t.closed && <p className="opacity-70">The tournament is closed. The final standings are on the tournament page.</p>}
+      {problem && <p className="opacity-70">Not ready to close: {problem}</p>}
+      {proposal && (
+        <section>
+          <h2 className="mb-2 text-xl font-semibold">Final standings if closed now</h2>
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-current/20 opacity-70">
+              <tr><th className="py-1 pr-2">#</th><th className="pr-2">Player</th><th className="pr-2">Decided by</th><th className="text-right">Points</th></tr>
+            </thead>
+            <tbody>
+              {proposal.rows.map((r) => (
+                <tr key={r.playerId} className="border-b border-current/10">
+                  <td className="py-1 pr-2">{r.rank}</td><td className="pr-2">{r.name}</td><td className="pr-2 opacity-70">{r.info}</td><td className="text-right">{r.points}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+    </main>
+  );
+}

@@ -30,6 +30,7 @@ export default async function TournamentPage({ params }: PageProps<"/tournaments
             <Link href={`/tournaments/${t.id}/edit`} className="underline-offset-4 hover:underline">Edit</Link>
             <Link href={`/tournaments/${t.id}/entries`} className="underline-offset-4 hover:underline">Entries</Link>
             <Link href={`/tournaments/${t.id}/games`} className="underline-offset-4 hover:underline">Games</Link>
+            <Link href={`/tournaments/${t.id}/close`} className="underline-offset-4 hover:underline">Playoffs and closing</Link>
           </p>
         )}
         {t.info && <p className="mt-2 whitespace-pre-line">{t.info}</p>}

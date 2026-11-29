@@ -5,6 +5,7 @@ import { decideSeries } from "@/domain/playoffs/series";
 import type { WinType } from "@/domain/scoring/points";
 import { divisionTable, type StandingsGame, type TableRow } from "@/domain/standings/divisionTable";
 import { require, type ServiceContext } from "./context";
+import { seedsFor } from "./rankings";
 
 export interface TournamentSummary {
   id: number;
@@ -156,6 +157,7 @@ export async function getTournament(context: ServiceContext, id: number): Promis
     lossRegulation: tournament.pointsLossRegulation,
   };
 
+  const seeds = await seedsFor(db, id, tournament.startDate);
   const divisionNumbers = [...new Set(entries.map((e) => e.division).filter((d) => d >= 1))].sort((a, b) => a - b);
   const divisions = divisionNumbers.map((division) => {
     const members = entries.filter((e) => e.division === division);
@@ -172,7 +174,7 @@ export async function getTournament(context: ServiceContext, id: number): Promis
     const table = divisionTable(
       members.map((e) => ({ id: e.playerId, disqualified: e.disqualified })),
       standingsGames,
-      { pointsSystem: system },
+      { pointsSystem: system, seeds },
     );
 
     return {

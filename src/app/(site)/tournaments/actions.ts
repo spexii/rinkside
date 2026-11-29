@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { attempt, field, idOf, type FormState } from "@/app/formState";
 import { requestContext } from "@/app/serviceContext";
 import { createGame, deleteGame, reopenGame, saveResult } from "@/services/games";
+import { closeTournament, planPlayoffs, reopenTournament } from "@/services/playoffs";
 import { clearSchedule, drawPickOrder, generateSchedule } from "@/services/schedule";
 import { addEntry, createTournament, deleteTournament, removeEntry, updateEntry, updateTournament, type TournamentInput } from "@/services/tournamentAdmin";
 
@@ -128,4 +129,31 @@ export async function changeGames(_state: FormState, form: FormData): Promise<Fo
   if (state.error) return state;
   revalidatePath(`/tournaments/${tournamentId}`, "layout");
   return {};
+}
+
+/** The playoffs and closing: the intent is "plan" (the next round), "close" or "reopen" (admins). */
+export async function runClosing(_state: FormState, form: FormData): Promise<FormState> {
+  const id = idOf(form);
+  const intent = field(form, "intent");
+  let done = "";
+  const state = await attempt(async () => {
+    const context = await requestContext();
+    if (intent === "plan") {
+      const result = await planPlayoffs(context, id);
+      done =
+        result.status === "created" ? `${result.created} playoff games made.`
+        : result.status === "waiting" ? "The games of the last round are not all decided yet."
+        : result.status === "open" ? "All the games exist, the last ones are not played yet."
+        : "All the playoff games are played.";
+    } else if (intent === "close") {
+      await closeTournament(context, id);
+      done = "The tournament is closed.";
+    } else if (intent === "reopen") {
+      await reopenTournament(context, id);
+      done = "The tournament is open again.";
+    }
+  });
+  if (state.error) return state;
+  revalidatePath(`/tournaments/${id}`, "layout");
+  return { message: done };
 }
