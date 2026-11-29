@@ -28,6 +28,8 @@ async function playOpenGames(page: Page, tournamentId: string) {
     const row = page.locator("form").filter({ has: open.first() }).first();
     await row.locator('input[name="homeScore"]').fill("2");
     await row.locator('input[name="awayScore"]').fill("1");
+    await row.getByText("Stats (optional)").click();
+    await row.locator('input[name="homeShots"]').fill("30");
     await row.getByRole("button", { name: "Save result" }).click();
     await expect(open).toHaveCount(before - 1);
   }
@@ -147,6 +149,11 @@ test("the games are played, the playoffs are made and the tournament is closed",
   await expect(page.getByText("Opening Cup").first()).toBeVisible();
   await page.goto("/ranking");
   await expect(page.locator("main")).not.toContainText("No ranking");
+
+  // The stats typed into the game form were saved
+  const games = await (await page.request.get(`/api/v1/tournaments/${tournamentId}/games`)).json();
+  expect(games.data.length).toBeGreaterThan(0);
+  for (const game of games.data) expect(game.homeStats.shots).toBe(30);
 });
 
 test("an admin makes a user, who can read but not change anything", async ({ page }) => {

@@ -58,6 +58,14 @@ describe.skipIf(!adminUrl)("games and their results", () => {
     expect(await saveResult(mod(), 999999, win)).toBe(false);
   });
 
+  it("lists the stats of each side, null where they were not entered", async () => {
+    const id = await createGame(mod(), tid, { gameType: GameType.Final, homePlayerId: a, awayPlayerId: b });
+    await saveResult(mod(), id, { ...win, home: { shots: 31, powerPlayGoals: 1 }, away: { hits: 12 } });
+    const listed = (await listGames(mod(), tid)).find((x) => x.id === id)!;
+    expect(listed.homeStats).toEqual({ shots: 31, hits: null, faceoffsWon: null, penaltyMinutes: null, powerPlayGoals: 1, powerPlays: null });
+    expect(listed.awayStats).toMatchObject({ shots: null, hits: 12 });
+  });
+
   it("refuses draws, one-goal rules and bad numbers", async () => {
     const id = await createGame(mod(), tid, { gameType: GameType.Final, homePlayerId: a, awayPlayerId: b });
     const bad = [

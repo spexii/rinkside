@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { attempt, field, idOf, type FormState } from "@/app/formState";
 import { requestContext } from "@/app/serviceContext";
-import { createGame, deleteGame, reopenGame, saveResult } from "@/services/games";
+import { createGame, deleteGame, reopenGame, saveResult, type SideStats } from "@/services/games";
 import { closeTournament, planPlayoffs, reopenTournament } from "@/services/playoffs";
 import { clearSchedule, drawPickOrder, generateSchedule } from "@/services/schedule";
 import { addEntry, createTournament, deleteTournament, removeEntry, updateEntry, updateTournament, type TournamentInput } from "@/services/tournamentAdmin";
@@ -13,6 +13,19 @@ const number = (form: FormData, name: string): number | null => {
   const v = field(form, name).trim();
   return v === "" ? null : Number(v);
 };
+
+/** The optional stats of a side: the fields are named like `homeShots`, empty means not entered. */
+function sideStats(form: FormData, prefix: "home" | "away"): SideStats {
+  const get = (name: string) => number(form, `${prefix}${name}`);
+  return {
+    shots: get("Shots"),
+    hits: get("Hits"),
+    faceoffsWon: get("FaceoffsWon"),
+    penaltyMinutes: get("PenaltyMinutes"),
+    powerPlayGoals: get("PowerPlayGoals"),
+    powerPlays: get("PowerPlays"),
+  };
+}
 
 function input(form: FormData): TournamentInput {
   const points = ["winRegulation", "winOvertime", "lossOvertime", "lossRegulation"].map((n) => number(form, n) ?? NaN);
@@ -117,6 +130,8 @@ export async function changeGames(_state: FormState, form: FormData): Promise<Fo
         winType: number(form, "winType") ?? 1,
         closed: true,
         playedOn: new Date().toISOString().slice(0, 10),
+        home: sideStats(form, "home"),
+        away: sideStats(form, "away"),
       });
     } else if (intent === "reopen") await reopenGame(context, gameId);
     else if (intent === "delete") await deleteGame(context, gameId);

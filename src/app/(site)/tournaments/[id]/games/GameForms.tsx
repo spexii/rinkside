@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { Fragment, useActionState } from "react";
+import type { SideStats } from "@/services/games";
 import type { FormState } from "@/app/formState";
 import { changeGames } from "../../actions";
 
@@ -15,7 +16,18 @@ export interface GameLine {
   winType: number;
   closed: boolean;
   playedOn: string | null;
+  homeStats: SideStats;
+  awayStats: SideStats;
 }
+
+const STATS: { key: keyof SideStats; name: string; label: string }[] = [
+  { key: "shots", name: "Shots", label: "Shots" },
+  { key: "hits", name: "Hits", label: "Hits" },
+  { key: "faceoffsWon", name: "FaceoffsWon", label: "Faceoffs won" },
+  { key: "penaltyMinutes", name: "PenaltyMinutes", label: "Penalty minutes" },
+  { key: "powerPlayGoals", name: "PowerPlayGoals", label: "Power play goals" },
+  { key: "powerPlays", name: "PowerPlays", label: "Power plays" },
+];
 
 export function GameRow({ tournamentId, game }: { tournamentId: number; game: GameLine }) {
   const [state, action, pending] = useActionState<FormState, FormData>(changeGames, {});
@@ -45,6 +57,32 @@ export function GameRow({ tournamentId, game }: { tournamentId: number; game: Ga
           <button name="intent" value="delete" disabled={pending} className="rounded border border-red-600 px-3 py-1 text-red-600 disabled:opacity-60">Delete</button>
         </>
       )}
+      <details className="w-full">
+        <summary className="cursor-pointer opacity-70">Stats (optional)</summary>
+        <div className="mt-2 grid grid-cols-[auto_6rem_6rem] items-center gap-x-3 gap-y-1">
+          <span />
+          <span className="font-medium">{game.home}</span>
+          <span className="font-medium">{game.away}</span>
+          {STATS.map(({ key, name, label }) => (
+            <Fragment key={key}>
+              <span>{label}</span>
+              {(["home", "away"] as const).map((side) => (
+                <input
+                  key={side}
+                  name={`${side}${name}`}
+                  type="number"
+                  min={0}
+                  max={9999}
+                  defaultValue={(side === "home" ? game.homeStats : game.awayStats)[key] ?? ""}
+                  disabled={game.closed}
+                  className={`${input} w-20`}
+                  aria-label={`${side === "home" ? game.home : game.away} ${label.toLowerCase()}`}
+                />
+              ))}
+            </Fragment>
+          ))}
+        </div>
+      </details>
       {state.error && <p role="alert" className="w-full text-red-600">{state.error}</p>}
     </form>
   );

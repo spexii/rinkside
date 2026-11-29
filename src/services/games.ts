@@ -186,6 +186,16 @@ export interface GameRow {
   closed: boolean;
   voided: boolean;
   playedOn: string | null;
+  /** The optional stats of each side, null where not entered. */
+  homeStats: Required<SideStats>;
+  awayStats: Required<SideStats>;
+}
+
+/** Reads the stats of one side of a row of the games table. */
+function sideOf(g: typeof games.$inferSelect, prefix: "home" | "away"): Required<SideStats> {
+  const row = g as unknown as Record<string, number | null>;
+  const get = (field: (typeof STAT_FIELDS)[number]) => row[`${prefix}${field[0].toUpperCase()}${field.slice(1)}`] ?? null;
+  return Object.fromEntries(STAT_FIELDS.map((f) => [f, get(f)])) as Required<SideStats>;
 }
 
 /** The games of a tournament in the order they were made (the schedule order): regular season first. */
@@ -210,5 +220,7 @@ export async function listGames(context: ServiceContext, tournamentId: number): 
     closed: g.closed,
     voided: g.voided,
     playedOn: g.playedOn,
+    homeStats: sideOf(g, "home"),
+    awayStats: sideOf(g, "away"),
   }));
 }
