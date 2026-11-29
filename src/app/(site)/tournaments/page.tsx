@@ -1,15 +1,22 @@
 import Link from "next/link";
 import { guarded, requestContext } from "@/app/serviceContext";
+import { can } from "@/policy/policy";
 import { listTournaments } from "@/services/tournaments";
 
 export const metadata = { title: "Tournaments" };
 
 export default async function TournamentsPage() {
-  const tournaments = await guarded(async () => listTournaments(await requestContext()));
+  const { tournaments, canCreate } = await guarded(async () => {
+    const context = await requestContext();
+    return { tournaments: await listTournaments(context), canCreate: can(context.actor, "tournament:create", context.settings) };
+  });
 
   return (
     <main className="flex flex-col gap-4">
-      <h1 className="text-3xl font-bold">Tournaments</h1>
+      <div className="flex items-baseline justify-between">
+        <h1 className="text-3xl font-bold">Tournaments</h1>
+        {canCreate && <Link href="/tournaments/new" className="text-sm underline-offset-4 hover:underline">New tournament</Link>}
+      </div>
       {tournaments.length === 0 ? (
         <p className="opacity-70">No tournaments yet.</p>
       ) : (

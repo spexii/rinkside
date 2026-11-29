@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { guarded, requestContext } from "@/app/serviceContext";
+import { can } from "@/policy/policy";
 import { getTournament } from "@/services/tournaments";
 
 const ROUNDS: Record<number, string> = { 99: "Wild card", 5: "Eighthfinals", 4: "Quarterfinals", 3: "Semifinals", 2: "Bronze game", 1: "Final" };
@@ -8,7 +10,10 @@ const WIN_SUFFIX: Record<number, string> = { 2: " OT", 3: " SO", 4: " (walkover)
 export default async function TournamentPage({ params }: PageProps<"/tournaments/[id]">) {
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id < 1) notFound();
-  const view = await guarded(async () => getTournament(await requestContext(), id));
+  const { view, canEdit } = await guarded(async () => {
+    const context = await requestContext();
+    return { view: await getTournament(context, id), canEdit: can(context.actor, "tournament:edit", context.settings) };
+  });
   if (!view) notFound();
   const { tournament: t } = view;
 
@@ -20,6 +25,12 @@ export default async function TournamentPage({ params }: PageProps<"/tournaments
           {t.startDate}{t.endDate && t.endDate !== t.startDate ? ` – ${t.endDate}` : ""} · {t.place} · {t.game} on {t.console}
           {t.official ? "" : " · unofficial"}{t.closed ? " · closed" : ""}
         </p>
+        {canEdit && (
+          <p className="flex gap-4 text-sm">
+            <Link href={`/tournaments/${t.id}/edit`} className="underline-offset-4 hover:underline">Edit</Link>
+            <Link href={`/tournaments/${t.id}/entries`} className="underline-offset-4 hover:underline">Entries</Link>
+          </p>
+        )}
         {t.info && <p className="mt-2 whitespace-pre-line">{t.info}</p>}
       </header>
 
