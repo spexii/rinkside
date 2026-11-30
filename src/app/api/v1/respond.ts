@@ -31,13 +31,20 @@ export function parseId(text: string): number | null {
 }
 
 /** Runs a read as the person of the request. `null` is a 404, a throw is mapped by `errorResponse`. */
-export async function respond<T>(read: (context: ServiceContext) => Promise<T | null>): Promise<Response> {
+export async function respond<T>(read: (context: ServiceContext) => Promise<T | null>, status = 200): Promise<Response> {
   try {
     const data = await read(await requestContext());
-    return data === null ? notFound() : Response.json({ data });
+    return data === null ? notFound() : Response.json({ data }, { status });
   } catch (error) {
     return errorResponse(error);
   }
+}
+
+/** The JSON object of a request body. Not JSON, or not an object, is a 400. */
+export async function jsonBody(request: Request): Promise<Record<string, unknown>> {
+  const body: unknown = await request.json().catch(() => null);
+  if (typeof body !== "object" || body === null || Array.isArray(body)) throw new InvalidInput("Send a JSON object.");
+  return body as Record<string, unknown>;
 }
 
 /** For routes with an id in the path: a bad id is a 404 without touching the database. */

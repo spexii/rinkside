@@ -69,6 +69,61 @@ export function openApiDocument(siteName: string) {
           },
         },
       },
+      "/tournaments/{id}/media": {
+        get: { summary: "The images and videos of a tournament", parameters: [id], responses: { "200": ok("Media", true), "404": { $ref: "#/components/responses/Error" }, ...errors } },
+        post: {
+          summary: "Add an image or a video (moderators). An image is checked by its content, cleaned of metadata and given a thumbnail.",
+          parameters: [id],
+          requestBody: {
+            required: true,
+            content: {
+              "multipart/form-data": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    image: { type: "string", format: "binary", description: "JPEG or PNG, up to 20 MB" },
+                    video: { type: "string", description: "A YouTube or Vimeo link or id, or another https link (instead of image)" },
+                    gameId: { type: "integer", description: "A game of this tournament" },
+                    category: { enum: ["stats", "pose"] },
+                    caption: { type: "string", maxLength: 300 },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "201": ok("The new item"), "400": { $ref: "#/components/responses/Error" }, ...errors },
+        },
+      },
+      "/media/{id}": {
+        patch: {
+          summary: "Change the caption or the category of an item, or move it up or down in the order (moderators)",
+          parameters: [id],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { type: "object", properties: { caption: { type: ["string", "null"] }, category: { enum: ["stats", "pose", null] }, move: { enum: ["up", "down"] } } },
+              },
+            },
+          },
+          responses: { "200": ok("The item"), "400": { $ref: "#/components/responses/Error" }, "404": { $ref: "#/components/responses/Error" }, ...errors },
+        },
+        delete: { summary: "Delete an item and its files (moderators)", parameters: [id], responses: { "200": ok("Deleted"), "404": { $ref: "#/components/responses/Error" }, ...errors } },
+      },
+      "/media/{id}/file": {
+        get: {
+          summary: "The image",
+          parameters: [id],
+          responses: { "200": { description: "The image", content: { "image/jpeg": {}, "image/png": {} } }, "404": { $ref: "#/components/responses/Error" }, ...errors },
+        },
+      },
+      "/media/{id}/thumbnail": {
+        get: {
+          summary: "The thumbnail of the image",
+          parameters: [id],
+          responses: { "200": { description: "A JPEG", content: { "image/jpeg": {} } }, "404": { $ref: "#/components/responses/Error" }, ...errors },
+        },
+      },
       "/ranking": get("The all-time ranking", ok("The ranking")),
     },
     components: {

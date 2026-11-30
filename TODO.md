@@ -36,7 +36,7 @@ Next, following [docs/architecture.md](docs/architecture.md):
 - [x] Run the migrations when the container starts (`docker/entrypoint.sh`, a bundled `migrate.cjs`, a database lock).
 - [ ] The service layer that uses the domain and checks permissions. Started: `src/services` has the context (database,
   actor, settings) and the reads of tournaments, players and the all-time ranking, with pages. Also teams, the stats table
-  and the trophies. The playoff rounds and series are shown too. Writes: players and teams (add, edit, delete) are done; tournaments and entries are done too; the schedule and the pick order lottery too; entering and closing game results too (the form has the optional stats too, in a fold-out; the photo reader fills them from a photo of the stats screen, not stored; uploads of game images are still to come); playoffs and closing too (seeds are in the standings now); the admin screens (users and settings, including the ranking weights, compensation, ranking points and lottery weights) too. The middle phase formats, a bronze game left out, and editing the proposed places before closing are not done.
+  and the trophies. The playoff rounds and series are shown too. Writes: players and teams (add, edit, delete) are done; tournaments and entries are done too; the schedule and the pick order lottery too; entering and closing game results too (the form has the optional stats too, in a fold-out; the photo reader fills them from a photo of the stats screen, not stored; uploads are below); playoffs and closing too (seeds are in the standings now); the admin screens (users and settings, including the ranking weights, compensation, ranking points and lottery weights) too. The middle phase formats, a bronze game left out, and editing the proposed places before closing are not done.
 - [ ] Stats: split by tournament, filter disqualified players, and a differential test of `playerStats` against the PHP
   stats (the formulas were ported by reading the code).
 - [ ] The ranking settings (weights, compensation points) are the defaults in code: move them to the site settings.
@@ -44,6 +44,8 @@ Next, following [docs/architecture.md](docs/architecture.md):
   domain throws on a draw. Saving a game rejects draws now; decide how bad data that is already there is shown.
 - [x] Auth (Better Auth), the setup page, the first screens.
 - [~] `/api/v1`: the read side and the OpenAPI document are done (session cookie). Still to do: API tokens for other apps, the write side, typed response schemas in the OpenAPI document.
+
+- [~] Media: uploads, thumbnails, categories, order, videos and the gallery are done (services, API, a page for moderators). Still to do: crop and rotate in the browser before uploading, profile pictures and team logos, a button on the game row to attach a photo to a game and read it in one step, a check of the Origin header on the form posts of the API, removing the files when a tournament is deleted (the rows go with it, the files stay).
 
 ## Rules and settings to build (decided)
 

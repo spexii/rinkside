@@ -184,6 +184,58 @@ test("an admin makes a user, who can read but not change anything", async ({ pag
   }
 });
 
+// A 2x2 PNG
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGMwTpsJRAwQCgAf7gTJ/qZDUgAAAABJRU5ErkJggg==", "base64");
+
+test("a moderator adds an image and a video, they show on the tournament page, and can be deleted", async ({ page }) => {
+  await signIn(page, ADMIN.username, ADMIN.password);
+  await page.goto(`/tournaments/${tournamentId}/media`);
+  await expect(page.getByText("Nothing yet.")).toBeVisible();
+
+  // Something that is not an image is refused
+  await page.locator("input[name=image]").setInputFiles({ name: "x.png", mimeType: "image/png", buffer: Buffer.from("not an image") });
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.locator("p[role=alert]")).toContainText("JPEG or a PNG");
+
+  await page.locator("input[name=image]").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: PNG });
+  await page.locator("select[name=category]").selectOption("pose");
+  await page.locator("input[name=caption]").first().fill("Group photo");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.locator("p[role=status]")).toContainText("Added");
+  await expect(page.getByRole("button", { name: "Save caption" })).toHaveCount(1);
+
+  await page.locator("input[name=image]").setInputFiles([]);
+  await page.locator("input[name=video]").fill("https://youtu.be/dQw4w9WgXcQ");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save caption" })).toHaveCount(2);
+
+  // The gallery shows both, and the files are served
+  await page.goto(`/tournaments/${tournamentId}`);
+  await expect(page.getByRole("heading", { name: "Images and videos" })).toBeVisible();
+  await expect(page.getByAltText("Group photo")).toBeVisible();
+  await expect(page.locator("iframe[src*='youtube-nocookie.com/embed/dQw4w9WgXcQ']")).toHaveCount(1);
+  const { data } = await (await page.request.get(`/api/v1/tournaments/${tournamentId}/media`)).json();
+  const image = data.find((m: { kind: string }) => m.kind === "image");
+  const file = await page.request.get(image.fileUrl);
+  expect(file.headers()["content-type"]).toBe("image/png");
+  expect((await page.request.get(image.thumbnailUrl)).headers()["content-type"]).toBe("image/jpeg");
+
+  // Nobody signed in gets nothing, not even the file
+  await signOut(page);
+  expect((await page.request.get(image.fileUrl)).status()).toBe(401);
+
+  await signIn(page, ADMIN.username, ADMIN.password);
+  await page.goto(`/tournaments/${tournamentId}/media`);
+  page.on("dialog", (dialog) => dialog.accept());
+  while ((await page.getByRole("button", { name: "Delete" }).count()) > 0) {
+    const before = await page.getByRole("button", { name: "Delete" }).count();
+    await page.getByRole("button", { name: "Delete" }).first().click();
+    await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(before - 1);
+  }
+  await expect(page.getByText("Nothing yet.")).toBeVisible();
+  expect((await page.request.get(image.fileUrl)).status()).toBe(404);
+});
+
 test("a moderator is told when the site has no photo reader", async ({ page }) => {
   await signIn(page, ADMIN.username, ADMIN.password);
   const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
@@ -214,6 +266,7 @@ test("the API answers a signed-in user, and refuses somebody who is not", async 
   expect((await page.request.get("/api/v1/tournaments/abc")).status()).toBe(404);
   expect((await page.request.get("/api/v1/stats?phase=nope")).status()).toBe(400);
   expect((await page.request.get("/api/v1/players")).status()).toBe(200);
+  expect((await page.request.post(`/api/v1/tournaments/${data[0].id}/media`, { multipart: { video: "dQw4w9WgXcQ" } })).status()).toBe(403);
 
   // Reading a photo is for moderators
   const photo = await page.request.post("/api/v1/stats-photo", { multipart: { image: { name: "x.png", mimeType: "image/png", buffer: Buffer.from("x") } } });

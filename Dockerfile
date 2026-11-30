@@ -27,6 +27,8 @@ COPY --from=build --chown=rinkside /app/public ./public
 COPY --from=build --chown=rinkside /app/.next/migrate.cjs ./migrate.cjs
 COPY --from=build --chown=rinkside /app/drizzle ./drizzle
 COPY --chown=rinkside docker/entrypoint.sh ./entrypoint.sh
+# The folder of the uploads: the volume of compose.yaml starts with its owner
+RUN mkdir -p /app/media && chown rinkside /app/media
 USER rinkside
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
