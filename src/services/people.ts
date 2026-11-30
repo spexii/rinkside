@@ -16,13 +16,13 @@ export interface PlayerInput {
 function clean(input: PlayerInput) {
   const firstName = input.firstName.trim();
   const lastName = input.lastName.trim();
-  if (!firstName || !lastName) throw new InvalidInput("The first and the last name are required.");
-  if (firstName.length > 50 || lastName.length > 50) throw new InvalidInput("A name can be at most 50 characters.");
+  if (!firstName || !lastName) throw new InvalidInput("namesRequired");
+  if (firstName.length > 50 || lastName.length > 50) throw new InvalidInput("nameLength");
   const nicknames = input.nicknames?.trim() || null;
-  if (nicknames && nicknames.length > 255) throw new InvalidInput("The nicknames can be at most 255 characters.");
+  if (nicknames && nicknames.length > 255) throw new InvalidInput("nicknamesLength");
   const birthDate = input.birthDate?.trim() || null;
   if (birthDate) {
-    if (!isRealDate(birthDate)) throw new InvalidInput("The birth date must be a real date, like 1990-05-17.");
+    if (!isRealDate(birthDate)) throw new InvalidInput("birthDateInvalid");
   }
   return { firstName, lastName, nicknames, birthDate, additionalInfo: input.additionalInfo?.trim() || null };
 }
@@ -55,7 +55,7 @@ export async function deletePlayer(context: ServiceContext, id: number): Promise
       .select({ n: count() })
       .from(games)
       .where(or(eq(games.homePlayerId, id), eq(games.awayPlayerId, id)));
-    if (entries + results + played > 0) throw new InUse("The player has taken part in a tournament, so they cannot be deleted.");
+    if (entries + results + played > 0) throw new InUse("playerInUse");
     const rows = await tx.delete(players).where(eq(players.id, id)).returning({ id: players.id });
     return rows.length > 0;
   });
@@ -71,9 +71,9 @@ function cleanTeam(input: TeamInput) {
   const city = input.city.trim();
   const name = input.name.trim();
   const initials = input.initials.trim().toUpperCase();
-  if (!city || !name) throw new InvalidInput("The city and the name are required.");
-  if (city.length > 100 || name.length > 100) throw new InvalidInput("The city and the name can be at most 100 characters.");
-  if (!/^[A-Z0-9]{1,10}$/.test(initials)) throw new InvalidInput("The initials are 1 to 10 letters or digits.");
+  if (!city || !name) throw new InvalidInput("cityNameRequired");
+  if (city.length > 100 || name.length > 100) throw new InvalidInput("cityNameLength");
+  if (!/^[A-Z0-9]{1,10}$/.test(initials)) throw new InvalidInput("initialsFormat");
   return { city, name, initials };
 }
 
@@ -85,7 +85,7 @@ async function initialsTaken(context: ServiceContext, initials: string, exceptId
 export async function createTeam(context: ServiceContext, input: TeamInput): Promise<number> {
   require(context, "team:manage");
   const values = cleanTeam(input);
-  if (await initialsTaken(context, values.initials)) throw new InvalidInput("Another team has these initials.");
+  if (await initialsTaken(context, values.initials)) throw new InvalidInput("initialsTaken");
   const [row] = await context.db.insert(teams).values(values).returning({ id: teams.id });
   return row.id;
 }
@@ -93,7 +93,7 @@ export async function createTeam(context: ServiceContext, input: TeamInput): Pro
 export async function updateTeam(context: ServiceContext, id: number, input: TeamInput): Promise<boolean> {
   require(context, "team:manage");
   const values = cleanTeam(input);
-  if (await initialsTaken(context, values.initials, id)) throw new InvalidInput("Another team has these initials.");
+  if (await initialsTaken(context, values.initials, id)) throw new InvalidInput("initialsTaken");
   const rows = await context.db
     .update(teams)
     .set({ ...values, updatedAt: new Date() })
@@ -105,7 +105,7 @@ export async function updateTeam(context: ServiceContext, id: number, input: Tea
 export async function deleteTeam(context: ServiceContext, id: number): Promise<boolean> {
   require(context, "team:manage");
   const [{ n }] = await context.db.select({ n: count() }).from(tournamentEntries).where(eq(tournamentEntries.teamId, id));
-  if (n > 0) throw new InUse("The team has been picked in a tournament, so it cannot be deleted.");
+  if (n > 0) throw new InUse("teamInUse");
   const rows = await context.db.delete(teams).where(eq(teams.id, id)).returning({ id: teams.id });
   return rows.length > 0;
 }

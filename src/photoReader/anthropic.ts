@@ -1,3 +1,4 @@
+import { ServiceError } from "@/services/errors";
 import { normalizeReport, type PhotoReading } from "@/domain/photoReading/reading";
 
 /** Reads a photo of a stats screen. Anything with this shape can be plugged in: see `getPhotoReader`. */
@@ -8,12 +9,7 @@ export interface PhotoReader {
 export type ImageType = "image/jpeg" | "image/png" | "image/webp";
 
 /** The reader could not read the photo: the message is safe to show. */
-export class PhotoReadFailed extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "PhotoReadFailed";
-  }
-}
+export class PhotoReadFailed extends ServiceError {}
 
 export const DEFAULT_MODEL = "claude-sonnet-5-5";
 const ENDPOINT = "https://api.anthropic.com/v1/messages";
@@ -87,13 +83,13 @@ export function anthropicReader(apiKey: string, model = DEFAULT_MODEL, fetchImpl
           }),
         });
       } catch {
-        throw new PhotoReadFailed("The reading failed: the service could not be reached.");
+        throw new PhotoReadFailed("readerUnreachable");
       }
-      if (!response.ok) throw new PhotoReadFailed(`The reading failed (the service answered ${response.status}).`);
+      if (!response.ok) throw new PhotoReadFailed("readerStatus", { status: response.status });
 
       const body = (await response.json().catch(() => null)) as { content?: { type?: string; input?: unknown }[] } | null;
       const block = body?.content?.find((b) => b?.type === "tool_use" && typeof b.input === "object" && b.input !== null);
-      if (!block) throw new PhotoReadFailed("The reading failed: the answer could not be understood.");
+      if (!block) throw new PhotoReadFailed("readerAnswer");
       return normalizeReport(block.input);
     },
   };

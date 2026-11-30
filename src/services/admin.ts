@@ -54,19 +54,19 @@ export async function createAccount(context: ServiceContext, auth: Auth, input: 
   require(context, "user:manage");
   const { db } = context;
   const role = input.role ?? "user";
-  if (!ROLES.includes(role)) throw new InvalidInput("Unknown role.");
+  if (!ROLES.includes(role)) throw new InvalidInput("unknownRole");
   await assertPlayerFree(context, input.playerId ?? null, null);
   const email = input.email.trim().toLowerCase();
   const username = input.username.trim().toLowerCase();
   const [taken] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
-  if (taken) throw new InvalidInput("The email is in use.");
+  if (taken) throw new InvalidInput("emailInUse");
   const [takenName] = await db.select({ id: users.id }).from(users).where(eq(users.username, username));
-  if (takenName) throw new InvalidInput("The username is in use.");
+  if (takenName) throw new InvalidInput("usernameInUse");
   try {
     const user = await createUser(auth, { ...input, name: input.name.trim(), email, username: input.username.trim(), role });
     return user.id;
   } catch (error) {
-    if (error instanceof InvalidUser) throw new InvalidInput(error.message);
+    if (error instanceof InvalidUser) throw new InvalidInput(error.key, error.values);
     throw error;
   }
 }
@@ -74,9 +74,9 @@ export async function createAccount(context: ServiceContext, auth: Auth, input: 
 async function assertPlayerFree(context: ServiceContext, playerId: number | null, exceptUser: string | null) {
   if (playerId === null) return;
   const [player] = await context.db.select({ id: players.id }).from(players).where(eq(players.id, playerId));
-  if (!player) throw new InvalidInput("There is no such player.");
+  if (!player) throw new InvalidInput("noPlayer");
   const [other] = await context.db.select({ id: users.id }).from(users).where(eq(users.playerId, playerId));
-  if (other && other.id !== exceptUser) throw new InvalidInput("Another user is linked to this player.");
+  if (other && other.id !== exceptUser) throw new InvalidInput("playerLinked");
 }
 
 export interface UserChange {
@@ -100,11 +100,11 @@ export async function updateUserAccount(context: ServiceContext, userId: string,
     const set: Partial<typeof users.$inferInsert> = {};
 
     if (change.role !== undefined) {
-      if (!ROLES.includes(change.role)) throw new InvalidInput("Unknown role.");
+      if (!ROLES.includes(change.role)) throw new InvalidInput("unknownRole");
       if (change.role !== user.role && user.role === "admin") {
-        if (self) throw new InvalidInput("You cannot take the admin role from yourself.");
+        if (self) throw new InvalidInput("selfAdmin");
         const [{ n }] = await tx.select({ n: count() }).from(users).where(and(eq(users.role, "admin"), ne(users.id, userId), eq(users.banned, false)));
-        if (n === 0) throw new InvalidInput("There has to be at least one admin.");
+        if (n === 0) throw new InvalidInput("lastAdmin");
       }
       set.role = change.role;
     }
@@ -114,10 +114,10 @@ export async function updateUserAccount(context: ServiceContext, userId: string,
     }
     if (change.banned !== undefined) {
       if (change.banned) {
-        if (self) throw new InvalidInput("You cannot ban yourself.");
+        if (self) throw new InvalidInput("selfBan");
         if (user.role === "admin") {
           const [{ n }] = await tx.select({ n: count() }).from(users).where(and(eq(users.role, "admin"), ne(users.id, userId), eq(users.banned, false)));
-          if (n === 0) throw new InvalidInput("There has to be at least one admin.");
+          if (n === 0) throw new InvalidInput("lastAdmin");
         }
         await tx.delete(sessions).where(eq(sessions.userId, userId));
       }
@@ -132,7 +132,7 @@ export async function updateUserAccount(context: ServiceContext, userId: string,
 /** Sets a new password (there is no mail to reset it by) and signs the user out everywhere. */
 export async function setUserPassword(context: ServiceContext, auth: Auth, userId: string, password: string): Promise<boolean> {
   require(context, "user:manage");
-  if (password.length < 8 || password.length > 128) throw new InvalidInput("The password must be 8 to 128 characters.");
+  if (password.length < 8 || password.length > 128) throw new InvalidInput("passwordLength");
   const hash = await (await auth.$context).password.hash(password);
   return context.db.transaction(async (tx) => {
     const [user] = await tx.select({ id: users.id }).from(users).where(eq(users.id, userId));
@@ -160,7 +160,7 @@ export async function saveSiteSettings(context: ServiceContext, changes: Partial
   try {
     return await updateSettings(context.db, changes);
   } catch (error) {
-    if (error instanceof RangeError) throw new InvalidInput(`That value is not allowed (${error.message.replace("Invalid setting: ", "")}).`);
+    if (error instanceof RangeError) throw new InvalidInput("settingInvalid", { setting: error.message.replace("Invalid setting: ", "") });
     throw error;
   }
 }
@@ -176,10 +176,10 @@ export async function getRankingPoints(context: ServiceContext): Promise<{ place
 /** Replaces the ranking points table. Places are 1, 2, 3 ... without gaps, and the points do not grow down the table. */
 export async function saveRankingPoints(context: ServiceContext, points: number[]): Promise<void> {
   require(context, "ranking-points:edit");
-  if (points.length < 1 || points.length > 100) throw new InvalidInput("Give the points of 1 to 100 places.");
-  if (!points.every((p) => Number.isInteger(p) && p >= 0 && p <= 100000)) throw new InvalidInput("The points are whole numbers from 0 to 100000.");
+  if (points.length < 1 || points.length > 100) throw new InvalidInput("pointsCount");
+  if (!points.every((p) => Number.isInteger(p) && p >= 0 && p <= 100000)) throw new InvalidInput("pointsRange");
   for (let i = 1; i < points.length; i++) {
-    if (points[i] > points[i - 1]) throw new InvalidInput("A lower place cannot get more points than a higher one.");
+    if (points[i] > points[i - 1]) throw new InvalidInput("pointsOrder");
   }
   await context.db.transaction(async (tx) => {
     await tx.delete(rankingPoints);

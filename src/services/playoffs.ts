@@ -15,7 +15,7 @@ import { awardRankingPoints, compensationCandidates, trophiesOf, type PastTourna
 import { WinType } from "@/domain/scoring/points";
 import { finalRanking, type RankBasis } from "@/domain/standings";
 import { require, type ServiceContext } from "./context";
-import { InUse, InvalidInput } from "./errors";
+import { InUse, InvalidInput, rawMessage } from "./errors";
 import { rankingConfig, seedsFor } from "./rankings";
 import { getTournament, type TournamentView } from "./tournaments";
 
@@ -34,7 +34,7 @@ function bestOfOf(t: Tournament): BestOf {
 
 async function loadView(context: ServiceContext, tournamentId: number): Promise<TournamentView> {
   const view = await getTournament(context, tournamentId);
-  if (!view) throw new InvalidInput("No such tournament.");
+  if (!view) throw new InvalidInput("noTournament");
   return view;
 }
 
@@ -64,14 +64,14 @@ export async function planPlayoffs(context: ServiceContext, tournamentId: number
   require(context, "tournament:playoffs");
   const view = await loadView(context, tournamentId);
   const t = view.tournament;
-  if (t.closed) throw new InUse("The tournament is closed.");
+  if (t.closed) throw new InUse("tournamentClosed");
   const format = getFormat(t.format);
-  if (format.pairing === null || format.bracket === null) throw new InvalidInput("A manual tournament has its playoff games added by hand.");
-  if (format.middle) throw new InvalidInput("The middle phase is not supported yet.");
-  if (t.qualifyingAmount === null) throw new InvalidInput("Set how many entries advance from each division first.");
-  if (view.divisions.length === 0) throw new InvalidInput("There are no divisions yet.");
+  if (format.pairing === null || format.bracket === null) throw new InvalidInput("manualPlayoffs");
+  if (format.middle) throw new InvalidInput("middleUnsupported");
+  if (t.qualifyingAmount === null) throw new InvalidInput("qualifyingMissing");
+  if (view.divisions.length === 0) throw new InvalidInput("noDivisions");
   const left = unplayed(view);
-  if (left > 0) throw new InvalidInput(`${left} regular season games are still to be played.`);
+  if (left > 0) throw new InvalidInput("gamesLeft", { count: left });
 
   const existing = await playoffGames(context, tournamentId);
   let result;
@@ -86,7 +86,9 @@ export async function planPlayoffs(context: ServiceContext, tournamentId: number
       seeds: await seedsFor(context.db, tournamentId, t.startDate),
     });
   } catch (error) {
-    if (error instanceof RangeError) throw new InvalidInput(error.message);
+    if (error instanceof RangeError) {
+      throw error.message === "Too few entries for the playoffs" ? new InvalidInput("tooFewForPlayoffs") : new InvalidInput("raw", rawMessage(error.message));
+    }
     throw error;
   }
   if (result.status !== "create") return { status: result.status === "waiting" ? "waiting" : result.status, created: 0 };
@@ -100,7 +102,7 @@ export async function planPlayoffs(context: ServiceContext, tournamentId: number
       .from(games)
       .where(and(eq(games.tournamentId, tournamentId), inArray(games.gameType, types)))
       .limit(1);
-    if (again) throw new InUse("This round has been made already.");
+    if (again) throw new InUse("roundExists");
     await tx.insert(games).values(
       result.games.map((g) => ({
         tournamentId,
@@ -125,8 +127,10 @@ export interface ClosingRow {
   disqualified: boolean;
   division: number | null;
   divisionPlace: number | null;
-  /** How the place was decided, in short. */
+  /** How the place was decided, in English: what is saved with the result. */
   info: string;
+  /** How the place was decided, for showing it in the language of the site. `null` for a player who did not play. */
+  basis: RankBasis | null;
 }
 
 export interface ClosingProposal {
@@ -163,10 +167,10 @@ export async function previewClosing(context: ServiceContext, tournamentId: numb
   const { db } = context;
   const view = await loadView(context, tournamentId);
   const t = view.tournament;
-  if (t.closed) throw new InUse("The tournament is already closed.");
-  if (view.divisions.length === 0) throw new InvalidInput("There are no divisions yet.");
+  if (t.closed) throw new InUse("alreadyClosed");
+  if (view.divisions.length === 0) throw new InvalidInput("noDivisions");
   const left = unplayed(view);
-  if (left > 0) throw new InvalidInput(`${left} regular season games are still to be played.`);
+  if (left > 0) throw new InvalidInput("gamesLeft", { count: left });
 
   const all = await playoffGames(context, tournamentId);
   const bestOf = bestOfOf(t);
@@ -180,10 +184,10 @@ export async function previewClosing(context: ServiceContext, tournamentId: numb
     { seeds: await seedsFor(db, tournamentId, t.startDate) },
   );
   if (ranking.status === "not-ready") {
-    throw new InvalidInput(ranking.reason === "semifinals-missing" ? "The semifinals have not been made." : "The semifinals are not decided yet.");
+    throw new InvalidInput(ranking.reason === "semifinals-missing" ? "semisMissing" : "semisPending");
   }
-  if (ranking.pendingMedalGames.final.length > 0) throw new InvalidInput("The final is not decided yet.");
-  if (ranking.pendingMedalGames.bronze.length > 0) throw new InvalidInput("The bronze game is not decided yet. Set its series length and play it.");
+  if (ranking.pendingMedalGames.final.length > 0) throw new InvalidInput("finalPending");
+  if (ranking.pendingMedalGames.bronze.length > 0) throw new InvalidInput("bronzePending");
 
   const config = await rankingConfig(db);
   const table = await db.select().from(rankingPoints);
@@ -203,6 +207,7 @@ export async function previewClosing(context: ServiceContext, tournamentId: numb
     division: r.division,
     divisionPlace: r.divisionPlace,
     info: describe(r.basis),
+    basis: r.basis,
   }));
 
   if (t.official) {
@@ -238,6 +243,7 @@ export async function previewClosing(context: ServiceContext, tournamentId: numb
         division: null,
         divisionPlace: null,
         info: "Did not play: compensation points",
+        basis: null,
       });
     }
   }
@@ -259,7 +265,7 @@ export async function closeTournament(context: ServiceContext, tournamentId: num
   const proposal = await previewClosing(context, tournamentId);
   await context.db.transaction(async (tx) => {
     const [t] = await tx.select().from(tournaments).where(eq(tournaments.id, tournamentId)).for("update");
-    if (!t || t.closed) throw new InUse("The tournament is already closed.");
+    if (!t || t.closed) throw new InUse("alreadyClosed");
     await tx.insert(tournamentResults).values(
       proposal.rows.map((r) => ({
         tournamentId,
@@ -292,7 +298,7 @@ export async function reopenTournament(context: ServiceContext, tournamentId: nu
   return context.db.transaction(async (tx) => {
     const [t] = await tx.select().from(tournaments).where(eq(tournaments.id, tournamentId)).for("update");
     if (!t) return false;
-    if (!t.closed) throw new InvalidInput("The tournament is not closed.");
+    if (!t.closed) throw new InvalidInput("notClosed");
     await tx.delete(tournamentResults).where(eq(tournamentResults.tournamentId, tournamentId));
     await tx.delete(tournamentTrophies).where(eq(tournamentTrophies.tournamentId, tournamentId));
     await tx.delete(tournamentTopScorers).where(eq(tournamentTopScorers.tournamentId, tournamentId));

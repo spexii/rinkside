@@ -35,37 +35,37 @@ function clean(input: TournamentInput) {
   const place = input.place.trim();
   const console_ = input.console.trim();
   const game = input.game.trim();
-  if (!name || !place || !console_ || !game) throw new InvalidInput("The name, place, console and game are required.");
-  if (name.length > 255 || place.length > 255) throw new InvalidInput("The name and the place can be at most 255 characters.");
-  if (console_.length > 50 || game.length > 50) throw new InvalidInput("The console and the game can be at most 50 characters.");
+  if (!name || !place || !console_ || !game) throw new InvalidInput("requiredFields");
+  if (name.length > 255 || place.length > 255) throw new InvalidInput("nameLengths");
+  if (console_.length > 50 || game.length > 50) throw new InvalidInput("consoleLengths");
 
   const startDate = input.startDate.trim();
   const endDate = input.endDate?.trim() || null;
-  if (!isDate(startDate)) throw new InvalidInput("The start date must be a real date, like 2026-03-14.");
-  if (endDate !== null && !isDate(endDate)) throw new InvalidInput("The end date must be a real date, like 2026-03-14.");
-  if (endDate !== null && endDate < startDate) throw new InvalidInput("The tournament cannot end before it starts.");
+  if (!isDate(startDate)) throw new InvalidInput("startDateInvalid");
+  if (endDate !== null && !isDate(endDate)) throw new InvalidInput("endDateInvalid");
+  if (endDate !== null && endDate < startDate) throw new InvalidInput("endBeforeStart");
 
   const divisions = input.divisions ?? 1;
   const gameCycles = input.gameCycles ?? 1;
-  if (!smallInt(divisions) || divisions < 1) throw new InvalidInput("There is at least one division.");
-  if (!smallInt(gameCycles) || gameCycles < 1) throw new InvalidInput("The games are played at least once.");
+  if (!smallInt(divisions) || divisions < 1) throw new InvalidInput("divisionsMin");
+  if (!smallInt(gameCycles) || gameCycles < 1) throw new InvalidInput("cyclesMin");
   const playerLimit = input.playerLimit ?? null;
-  if (playerLimit !== null && (!smallInt(playerLimit) || playerLimit < 2)) throw new InvalidInput("The player limit is at least 2.");
+  if (playerLimit !== null && (!smallInt(playerLimit) || playerLimit < 2)) throw new InvalidInput("limitMin");
   const qualifyingAmount = input.qualifyingAmount ?? null;
-  if (qualifyingAmount !== null && (!smallInt(qualifyingAmount) || qualifyingAmount < 1)) throw new InvalidInput("The amount advancing is at least 1.");
+  if (qualifyingAmount !== null && (!smallInt(qualifyingAmount) || qualifyingAmount < 1)) throw new InvalidInput("advancingMin");
 
   const best = input.bestOf ?? {};
   for (const value of Object.values(best)) {
-    if (value != null && (!Number.isInteger(value) || value < 1 || value % 2 === 0)) throw new InvalidInput("A series is 1, 3, 5 ... games.");
+    if (value != null && (!Number.isInteger(value) || value < 1 || value % 2 === 0)) throw new InvalidInput("seriesOdd");
   }
 
   const formatId = input.format ?? "manual";
-  if (!FORMAT_IDS.includes(formatId as FormatId)) throw new InvalidInput("Unknown format.");
+  if (!FORMAT_IDS.includes(formatId as FormatId)) throw new InvalidInput("formatUnknown");
   const required = getFormat(formatId).divisions;
   if (required !== null && required !== divisions) {
-    throw new InvalidInput(`This format needs ${required} division${required === 1 ? "" : "s"}.`);
+    throw new InvalidInput("formatDivisions", { count: required });
   }
-  if (input.bracket != null && input.bracket !== "fixed" && input.bracket !== "reseed") throw new InvalidInput("Unknown bracket.");
+  if (input.bracket != null && input.bracket !== "fixed" && input.bracket !== "reseed") throw new InvalidInput("bracketUnknown");
 
   const p = input.points ?? { winRegulation: 3, winOvertime: 2, lossOvertime: 1, lossRegulation: 0 };
   const ordered =
@@ -73,7 +73,7 @@ function clean(input: TournamentInput) {
     p.winRegulation >= p.winOvertime &&
     p.winOvertime >= p.lossOvertime &&
     p.lossOvertime >= p.lossRegulation;
-  if (!ordered) throw new InvalidInput("The points must not grow from a regulation win down to a regulation loss, and not be negative.");
+  if (!ordered) throw new InvalidInput("pointsNotOrdered");
 
   return {
     name,
@@ -117,10 +117,10 @@ export async function updateTournament(context: ServiceContext, id: number, inpu
   return context.db.transaction(async (tx) => {
     const [current] = await tx.select().from(tournaments).where(eq(tournaments.id, id)).for("update");
     if (!current) return false;
-    if (current.closed) throw new InUse("The tournament is closed. An admin has to reopen it first.");
+    if (current.closed) throw new InUse("tournamentClosedReopen");
     const [{ n }] = await tx.select({ n: count() }).from(tournamentEntries).where(eq(tournamentEntries.tournamentId, id));
     if (values.playerLimit !== null && values.playerLimit < n) {
-      throw new InvalidInput(`The tournament already has ${n} entries, more than the limit.`);
+      throw new InvalidInput("overLimit", { count: n });
     }
     await tx.update(tournaments).set({ ...values, updatedAt: new Date() }).where(eq(tournaments.id, id));
     return true;
@@ -136,8 +136,8 @@ export async function deleteTournament(context: ServiceContext, id: number): Pro
 
 async function openTournament(tx: Pick<ServiceContext["db"], "select">, id: number) {
   const [t] = await tx.select().from(tournaments).where(eq(tournaments.id, id)).for("update");
-  if (!t) throw new InvalidInput("No such tournament.");
-  if (t.closed) throw new InUse("The tournament is closed.");
+  if (!t) throw new InvalidInput("noTournament");
+  if (t.closed) throw new InUse("tournamentClosed");
   return t;
 }
 
@@ -150,7 +150,7 @@ export interface EntryInput {
 
 function checkEntry(division: number, divisions: number) {
   if (!Number.isInteger(division) || division < 0 || division > divisions) {
-    throw new InvalidInput(`The division is 0 (not assigned) or 1 to ${divisions}.`);
+    throw new InvalidInput("divisionAssign", { max: divisions });
   }
 }
 
@@ -161,17 +161,17 @@ export async function addEntry(context: ServiceContext, tournamentId: number, in
     const division = input.division ?? 0;
     checkEntry(division, t.divisions);
     const [{ n }] = await tx.select({ n: count() }).from(tournamentEntries).where(eq(tournamentEntries.tournamentId, tournamentId));
-    if (t.playerLimit !== null && n >= t.playerLimit) throw new InvalidInput("The tournament is full.");
+    if (t.playerLimit !== null && n >= t.playerLimit) throw new InvalidInput("tournamentFull");
     const [dup] = await tx
       .select({ id: tournamentEntries.id })
       .from(tournamentEntries)
       .where(and(eq(tournamentEntries.tournamentId, tournamentId), eq(tournamentEntries.playerId, input.playerId)));
-    if (dup) throw new InvalidInput("The player is already in the tournament.");
+    if (dup) throw new InvalidInput("playerInTournament");
     await assertTeam(tx, input.teamId);
     try {
       await tx.insert(tournamentEntries).values({ tournamentId, playerId: input.playerId, division, teamId: input.teamId ?? null });
     } catch {
-      throw new InvalidInput("There is no such player.");
+      throw new InvalidInput("noPlayer");
     }
   });
 }
@@ -179,7 +179,7 @@ export async function addEntry(context: ServiceContext, tournamentId: number, in
 async function assertTeam(tx: Pick<ServiceContext["db"], "select">, teamId: number | null | undefined) {
   if (teamId == null) return;
   const [team] = await tx.select({ id: teams.id }).from(teams).where(eq(teams.id, teamId));
-  if (!team) throw new InvalidInput("There is no such team.");
+  if (!team) throw new InvalidInput("noTeamFound");
 }
 
 export interface EntryChange {
@@ -227,7 +227,7 @@ export async function removeEntry(context: ServiceContext, tournamentId: number,
           or(eq(games.homePlayerId, playerId), eq(games.awayPlayerId, playerId)),
         ),
       );
-    if (n > 0) throw new InUse("The player has games in the tournament. Disqualify them instead.");
+    if (n > 0) throw new InUse("playerHasGames");
     const rows = await tx
       .delete(tournamentEntries)
       .where(and(eq(tournamentEntries.tournamentId, tournamentId), eq(tournamentEntries.playerId, playerId)))

@@ -295,6 +295,17 @@ test("the language of the site is a setting: Finnish shows Finnish words and dat
   await expect(page.getByRole("heading", { name: "Pudotuspelit", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Välierät" })).toBeVisible();
 
+  // A refused form says why in Finnish too
+  await page.goto("/tournaments/new");
+  await page.getByLabel("Nimi", { exact: true }).fill("Bad Cup");
+  await page.getByLabel("Paikka").fill("Home");
+  await page.getByLabel("Peli", { exact: true }).fill("NHL");
+  await page.getByLabel("Alkamispäivä").fill("2026-06-10");
+  await page.getByLabel("Päättymispäivä").fill("2026-06-01");
+  await page.getByRole("button", { name: "Tallenna" }).click();
+  await expect(page.locator("p[role=alert]")).toContainText("Turnaus ei voi päättyä ennen alkamistaan.");
+  expect((await (await page.request.get("/api/v1/tournaments/999999")).json()).error.message).toBe("Ei löytynyt.");
+
   // Back to English
   await page.goto("/admin/settings");
   await page.locator("select[name=language]").selectOption("en");

@@ -1,3 +1,4 @@
+import { ServiceError, type ErrorKey } from "@/services/errors";
 import type { Auth, Role } from "./auth";
 
 export interface NewUser {
@@ -11,25 +12,24 @@ export interface NewUser {
 }
 
 /** A value that cannot be used for an account. The `field` is the one to show the message at. */
-export class InvalidUser extends Error {
+export class InvalidUser extends ServiceError {
   constructor(
     readonly field: "name" | "email" | "username" | "password",
-    message: string,
+    key: ErrorKey,
   ) {
-    super(message);
-    this.name = "InvalidUser";
+    super(key);
   }
 }
 
 /** The same limits Better Auth keeps for sign-in: a username of 3 to 30 letters, digits, underscores and dots. */
 export function validateNewUser(input: NewUser): void {
-  if (input.name.trim() === "" || input.name.length > 100) throw new InvalidUser("name", "The name must be 1 to 100 characters");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email) || input.email.length > 254) throw new InvalidUser("email", "The email is not valid");
+  if (input.name.trim() === "" || input.name.length > 100) throw new InvalidUser("name", "userName");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email) || input.email.length > 254) throw new InvalidUser("email", "userEmail");
   if (!/^[a-zA-Z0-9_.]{3,30}$/.test(input.username)) {
-    throw new InvalidUser("username", "The username must be 3 to 30 letters, digits, underscores or dots");
+    throw new InvalidUser("username", "userUsername");
   }
   if (input.password.length < 8 || input.password.length > 128) {
-    throw new InvalidUser("password", "The password must be 8 to 128 characters");
+    throw new InvalidUser("password", "userPassword");
   }
 }
 

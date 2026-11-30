@@ -1,6 +1,8 @@
+import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
+import { errorText } from "@/i18n/errors";
 import { Forbidden } from "@/policy/policy";
-import { InUse, InvalidInput } from "@/services/errors";
+import { ServiceError } from "@/services/errors";
 
 export interface FormState {
   error?: string;
@@ -14,7 +16,7 @@ export async function attempt(change: () => Promise<void>): Promise<FormState> {
     await change();
     return {};
   } catch (error) {
-    if (error instanceof InvalidInput || error instanceof InUse) return { error: error.message };
+    if (error instanceof ServiceError) return { error: errorText(error, await getTranslations("errors")) };
     if (error instanceof Forbidden) redirect(error.signedIn ? "/" : "/login");
     throw error;
   }

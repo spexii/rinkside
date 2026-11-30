@@ -7,6 +7,6 @@ export const dynamic = "force-dynamic";
 /** `?phase=regular` (the default) or `?phase=playoffs`. */
 export function GET(request: Request) {
   const phase = new URL(request.url).searchParams.get("phase") ?? "regular";
-  if (phase !== "regular" && phase !== "playoffs") return errorResponse(new InvalidInput("phase must be regular or playoffs"));
+  if (phase !== "regular" && phase !== "playoffs") return errorResponse(new InvalidInput("phaseInvalid"));
   return respond((context) => getStats(context, phase));
 }

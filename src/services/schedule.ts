@@ -10,8 +10,8 @@ import { rankByPlayer } from "./rankings";
 
 async function openTournament(tx: Pick<ServiceContext["db"], "select">, id: number) {
   const [t] = await tx.select().from(tournaments).where(eq(tournaments.id, id)).for("update");
-  if (!t) throw new InvalidInput("No such tournament.");
-  if (t.closed) throw new InUse("The tournament is closed.");
+  if (!t) throw new InvalidInput("noTournament");
+  if (t.closed) throw new InUse("tournamentClosed");
   return t;
 }
 
@@ -34,19 +34,19 @@ export async function generateSchedule(context: ServiceContext, tournamentId: nu
       .from(games)
       .where(and(eq(games.tournamentId, tournamentId), eq(games.gameType, 0)))
       .limit(1);
-    if (existing) throw new InUse("The tournament already has regular season games. Clear the schedule first.");
+    if (existing) throw new InUse("scheduleExists");
 
     const entries = (await tx.select().from(tournamentEntries).where(eq(tournamentEntries.tournamentId, tournamentId)).orderBy(asc(tournamentEntries.id))).filter(
       (e) => !e.disqualified,
     );
-    if (entries.length < 2) throw new InvalidInput("There must be at least two entries.");
-    if (entries.some((e) => e.division < 1)) throw new InvalidInput("Everybody has to be in a division first.");
+    if (entries.length < 2) throw new InvalidInput("twoEntries");
+    if (entries.some((e) => e.division < 1)) throw new InvalidInput("needDivision");
 
     const rows: (typeof games.$inferInsert)[] = [];
     for (let division = 1; division <= t.divisions; division++) {
       const members = entries.filter((e) => e.division === division);
       if (members.length === 0) continue;
-      if (members.length < 2) throw new InvalidInput(`Division ${division} has only one player.`);
+      if (members.length < 2) throw new InvalidInput("divisionOnePlayer", { division });
       // Best ranked first; the unranked last, in the order they joined (the entries are already in that order)
       const ordered = [...members].sort((a, b) => (ranks.get(a.playerId) ?? Infinity) - (ranks.get(b.playerId) ?? Infinity));
       const teamOf = new Map(members.map((e) => [e.playerId, e.teamId]));
@@ -67,7 +67,7 @@ export async function generateSchedule(context: ServiceContext, tournamentId: nu
         });
       }
     }
-    if (rows.length === 0) throw new InvalidInput("There are no games to make.");
+    if (rows.length === 0) throw new InvalidInput("noGamesToMake");
     // One insert keeps the order of the games in the ids
     await tx.insert(games).values(rows);
     return rows.length;
@@ -84,7 +84,7 @@ export async function clearSchedule(context: ServiceContext, tournamentId: numbe
       .from(games)
       .where(and(eq(games.tournamentId, tournamentId), eq(games.gameType, 0), or(eq(games.closed, true), sql`${games.homeScore} + ${games.awayScore} > 0`)))
       .limit(1);
-    if (played) throw new InUse("Some games have been played, so the schedule cannot be cleared.");
+    if (played) throw new InUse("gamesPlayedNoClear");
     const rows = await tx
       .delete(games)
       .where(and(eq(games.tournamentId, tournamentId), eq(games.gameType, 0)))
@@ -107,7 +107,7 @@ export async function drawPickOrder(context: ServiceContext, tournamentId: numbe
   return context.db.transaction(async (tx) => {
     const t = await openTournament(tx, tournamentId);
     const entries = await tx.select().from(tournamentEntries).where(eq(tournamentEntries.tournamentId, tournamentId)).orderBy(asc(tournamentEntries.id));
-    if (entries.length < 2) throw new InvalidInput("There must be at least two entries.");
+    if (entries.length < 2) throw new InvalidInput("twoEntries");
 
     const [previous] = await tx
       .select({ id: tournaments.id })

@@ -2,6 +2,7 @@
 
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
+import { errorText } from "@/i18n/errors";
 import { InvalidUser } from "@/auth/createUser";
 import { getAuth } from "@/auth/server";
 import { getDb } from "@/db/server";
@@ -25,7 +26,7 @@ export async function setUp(_state: SetupState, form: FormData): Promise<SetupSt
     });
   } catch (error) {
     if (error instanceof AlreadySetUp) redirect("/login");
-    if (error instanceof InvalidUser) return { error: error.message };
+    if (error instanceof InvalidUser) return { error: errorText(error, await getTranslations("errors")) };
     // A username or an email that is taken
     return { error: t("failed") };
   }

@@ -1,7 +1,7 @@
 import type { PhotoReading } from "@/domain/photoReading/reading";
 import { type ImageType, type PhotoReader } from "@/photoReader/anthropic";
 import { require, type ServiceContext } from "./context";
-import { InvalidInput } from "./errors";
+import { InvalidInput, ServiceError } from "./errors";
 
 /** The vision API takes images of up to 5 MB. */
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -17,10 +17,9 @@ export function sniffImage(bytes: Uint8Array): ImageType | null {
 }
 
 /** The reader is not set up on this install. */
-export class NotConfigured extends Error {
+export class NotConfigured extends ServiceError {
   constructor() {
-    super("Reading photos is not set up on this site.");
-    this.name = "NotConfigured";
+    super("notConfigured");
   }
 }
 
@@ -31,9 +30,9 @@ export class NotConfigured extends Error {
 export async function readStatsPhoto(context: ServiceContext, reader: PhotoReader | null, bytes: Uint8Array): Promise<PhotoReading> {
   require(context, "game:edit");
   if (!reader) throw new NotConfigured();
-  if (bytes.length === 0) throw new InvalidInput("Choose a photo to read.");
-  if (bytes.length > MAX_PHOTO_BYTES) throw new InvalidInput("The photo is too large to read: the limit is 5 MB.");
+  if (bytes.length === 0) throw new InvalidInput("photoChoose");
+  if (bytes.length > MAX_PHOTO_BYTES) throw new InvalidInput("photoTooLarge");
   const mediaType = sniffImage(bytes);
-  if (!mediaType) throw new InvalidInput("The photo must be a JPEG, PNG or WebP image.");
+  if (!mediaType) throw new InvalidInput("photoType");
   return reader.read({ bytes, mediaType });
 }

@@ -32,32 +32,32 @@ export interface GameResult {
 const STAT_FIELDS = ["shots", "hits", "faceoffsWon", "penaltyMinutes", "powerPlayGoals", "powerPlays"] as const;
 const WIN_TYPES = [WinType.Regulation, WinType.Overtime, WinType.Shootout, WinType.Walkover];
 
-function score(value: number, what: string) {
-  if (!Number.isInteger(value) || value < 0 || value > 99) throw new InvalidInput(`The ${what} is a whole number from 0 to 99.`);
+function score(value: number, key: "homeScoreRange" | "awayScoreRange") {
+  if (!Number.isInteger(value) || value < 0 || value > 99) throw new InvalidInput(key);
 }
 
 function cleanResult(r: GameResult) {
-  score(r.homeScore, "home score");
-  score(r.awayScore, "away score");
-  if (!WIN_TYPES.includes(r.winType)) throw new InvalidInput("Unknown way the game was decided.");
+  score(r.homeScore, "homeScoreRange");
+  score(r.awayScore, "awayScoreRange");
+  if (!WIN_TYPES.includes(r.winType)) throw new InvalidInput("winTypeUnknown");
   if (r.closed && r.winType !== WinType.Walkover) {
-    if (r.homeScore === r.awayScore) throw new InvalidInput("A game cannot end in a draw.");
+    if (r.homeScore === r.awayScore) throw new InvalidInput("noDraw");
     // An overtime or shootout game is decided by a single goal
     if (r.winType !== WinType.Regulation && Math.abs(r.homeScore - r.awayScore) !== 1) {
-      throw new InvalidInput("A game decided in overtime or a shootout is won by one goal.");
+      throw new InvalidInput("oneGoalOvertime");
     }
   }
-  if (r.winType === WinType.Walkover && !r.closed) throw new InvalidInput("A walkover is a final result.");
+  if (r.winType === WinType.Walkover && !r.closed) throw new InvalidInput("walkoverFinal");
   const playedOn = r.playedOn?.trim() || null;
   if (playedOn && !isRealDate(playedOn)) {
-    throw new InvalidInput("The date must be a real date, like 2026-03-14.");
+    throw new InvalidInput("dateInvalid");
   }
 
   const side = (stats: SideStats | undefined, prefix: "home" | "away") => {
     const out: Record<string, number | null> = {};
     for (const field of STAT_FIELDS) {
       const value = stats?.[field] ?? null;
-      if (value !== null && (!Number.isInteger(value) || value < 0 || value > 9999)) throw new InvalidInput(`The ${field} is a whole number from 0 up.`);
+      if (value !== null && (!Number.isInteger(value) || value < 0 || value > 9999)) throw new InvalidInput("statRange", { field });
       out[`${prefix}${field[0].toUpperCase()}${field.slice(1)}`] = value;
     }
     return out;
@@ -81,8 +81,8 @@ type Tx = Pick<ServiceContext["db"], "select">;
 
 async function openTournament(tx: Tx, id: number) {
   const [t] = await tx.select().from(tournaments).where(eq(tournaments.id, id)).for("update");
-  if (!t) throw new InvalidInput("No such tournament.");
-  if (t.closed) throw new InUse("The tournament is closed. An admin has to reopen it first.");
+  if (!t) throw new InvalidInput("noTournament");
+  if (t.closed) throw new InUse("tournamentClosedReopen");
   return t;
 }
 
@@ -108,17 +108,17 @@ export async function createGame(context: ServiceContext, tournamentId: number, 
   require(context, "game:create");
   return context.db.transaction(async (tx) => {
     const t = await openTournament(tx, tournamentId);
-    if (!Object.values(GameType).includes(input.gameType)) throw new InvalidInput("Unknown game type.");
-    if (input.homePlayerId === input.awayPlayerId) throw new InvalidInput("A player cannot play themselves.");
+    if (!Object.values(GameType).includes(input.gameType)) throw new InvalidInput("gameTypeUnknown");
+    if (input.homePlayerId === input.awayPlayerId) throw new InvalidInput("selfPlay");
     const regular = input.gameType === GameType.RegularSeason;
     const division = regular ? (input.division ?? 0) : 0;
     if (regular && (!Number.isInteger(division) || division < 1 || division > t.divisions)) {
-      throw new InvalidInput(`The division is 1 to ${t.divisions}.`);
+      throw new InvalidInput("divisionRange", { max: t.divisions });
     }
     const entries = await tx.select().from(tournamentEntries).where(eq(tournamentEntries.tournamentId, tournamentId));
     const home = entries.find((e) => e.playerId === input.homePlayerId);
     const away = entries.find((e) => e.playerId === input.awayPlayerId);
-    if (!home || !away) throw new InvalidInput("Both players have to be in the tournament.");
+    if (!home || !away) throw new InvalidInput("bothInTournament");
     const [row] = await tx
       .insert(games)
       .values({
@@ -167,7 +167,7 @@ export async function deleteGame(context: ServiceContext, gameId: number): Promi
     const game = await gameOf(tx, gameId);
     if (!game) return false;
     await openTournament(tx, game.tournamentId);
-    if (game.closed) throw new InUse("The game has a final result. Reopen it before deleting.");
+    if (game.closed) throw new InUse("gameClosedNoDelete");
     await tx.delete(games).where(eq(games.id, gameId));
     return true;
   });

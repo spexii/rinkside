@@ -15,7 +15,7 @@ export async function PATCH(request: Request, { params }: Params) {
   try {
     const body = await jsonBody(request);
     const str = (v: unknown, what: string) => {
-      if (v !== null && typeof v !== "string") throw new InvalidInput(`The ${what} must be text or null.`);
+      if (v !== null && typeof v !== "string") throw new InvalidInput("textOrNull", { what });
       return v;
     };
     change = {};

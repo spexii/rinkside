@@ -14,7 +14,7 @@ import { InvalidInput } from "@/services/errors";
 function list(text: string, what: string): number[] {
   const parts = text.split(/[\s,;]+/).filter(Boolean);
   const numbers = parts.map(Number);
-  if (numbers.some((n) => !Number.isFinite(n))) throw new InvalidInput(`The ${what} must be numbers separated by commas.`);
+  if (numbers.some((n) => !Number.isFinite(n))) throw new InvalidInput("listNumbers", { what });
   return numbers;
 }
 
@@ -26,7 +26,7 @@ const playerOf = (form: FormData): number | null => {
 export async function addUser(_state: FormState, form: FormData): Promise<FormState> {
   const role = field(form, "role");
   const state = await attempt(async () => {
-    if (!isRole(role)) throw new InvalidInput("Unknown role.");
+    if (!isRole(role)) throw new InvalidInput("unknownRole");
     await createAccount(await requestContext(), getAuth(), {
       name: field(form, "name"),
       email: field(form, "email"),
@@ -52,7 +52,7 @@ export async function changeUser(_state: FormState, form: FormData): Promise<For
       message = (await getTranslations("admin"))("passwordChanged");
     } else {
       const role = field(form, "role");
-      if (!isRole(role)) throw new InvalidInput("Unknown role.");
+      if (!isRole(role)) throw new InvalidInput("unknownRole");
       await updateUserAccount(context, id, {
         role,
         playerId: playerOf(form),
@@ -69,19 +69,20 @@ export async function changeUser(_state: FormState, form: FormData): Promise<For
 export async function saveSettings(_state: FormState, form: FormData): Promise<FormState> {
   const readAccess = field(form, "readAccess");
   const language = field(form, "language");
+  const e = await getTranslations("errors");
   const state = await attempt(async () => {
     const context = await requestContext();
-    if (readAccess !== "members" && readAccess !== "public") throw new InvalidInput("Unknown read access.");
-    if (!isLocale(language)) throw new InvalidInput("Unknown language.");
+    if (readAccess !== "members" && readAccess !== "public") throw new InvalidInput("unknownReadAccess");
+    if (!isLocale(language)) throw new InvalidInput("unknownLanguage");
     await saveSiteSettings(context, {
       siteName: field(form, "siteName"),
       language,
       readAccess,
-      rankingWeights: list(field(form, "rankingWeights"), "ranking weights"),
+      rankingWeights: list(field(form, "rankingWeights"), e("whatRankingWeights")),
       compensationPoints: Number(field(form, "compensationPoints")),
-      lotteryWeights: list(field(form, "lotteryWeights"), "lottery weights"),
+      lotteryWeights: list(field(form, "lotteryWeights"), e("whatLotteryWeights")),
     });
-    await saveRankingPoints(context, list(field(form, "rankingPoints"), "ranking points"));
+    await saveRankingPoints(context, list(field(form, "rankingPoints"), e("whatRankingPoints")));
   });
   revalidatePath("/", "layout");
   return state.error ? state : { message: (await getTranslations("common"))("saved") };

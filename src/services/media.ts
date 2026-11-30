@@ -45,23 +45,23 @@ const toItem = (row: Row): MediaItem => ({
 
 function cleanCaption(caption: string | null | undefined): string | null {
   const text = caption?.trim() ?? "";
-  if (text.length > 300) throw new InvalidInput("The caption is at most 300 characters.");
+  if (text.length > 300) throw new InvalidInput("captionLength");
   return text || null;
 }
 
 function cleanCategory(category: string | null | undefined): MediaCategory | null {
   if (category === undefined || category === null || category === "") return null;
-  if (category !== "stats" && category !== "pose") throw new InvalidInput("The category is stats or pose.");
+  if (category !== "stats" && category !== "pose") throw new InvalidInput("categoryUnknown");
   return category;
 }
 
 /** The tournament has to exist, and the game (when given) has to be one of its games. */
 async function checkTarget(context: ServiceContext, tournamentId: number, gameId: number | null) {
   const [t] = await context.db.select({ id: tournaments.id }).from(tournaments).where(eq(tournaments.id, tournamentId));
-  if (!t) throw new InvalidInput("No such tournament.");
+  if (!t) throw new InvalidInput("noTournament");
   if (gameId !== null) {
     const [g] = await context.db.select({ id: games.id }).from(games).where(and(eq(games.id, gameId), eq(games.tournamentId, tournamentId)));
-    if (!g) throw new InvalidInput("That game is not in this tournament.");
+    if (!g) throw new InvalidInput("gameNotInTournament");
   }
 }
 
@@ -93,15 +93,15 @@ export async function addImage(context: ServiceContext, storage: FileStorage, to
   const gameId = input.gameId ?? null;
   const category = cleanCategory(input.category);
   const caption = cleanCaption(input.caption);
-  if (input.bytes.length === 0) throw new InvalidInput("Choose an image.");
-  if (input.bytes.length > MAX_UPLOAD_BYTES) throw new InvalidInput("The image is too large: the limit is 20 MB.");
+  if (input.bytes.length === 0) throw new InvalidInput("chooseImage");
+  if (input.bytes.length > MAX_UPLOAD_BYTES) throw new InvalidInput("imageTooLarge");
   await checkTarget(context, tournamentId, gameId);
 
   let processed;
   try {
     processed = await processImage(input.bytes);
   } catch (error) {
-    if (error instanceof NotAnImage) throw new InvalidInput(error.message);
+    if (error instanceof NotAnImage) throw new InvalidInput(error.key, error.values);
     throw error;
   }
 
@@ -133,7 +133,7 @@ export async function addVideo(
   const gameId = input.gameId ?? null;
   const caption = cleanCaption(input.caption);
   const ref = parseVideo(input.video);
-  if (!ref) throw new InvalidInput("Give a YouTube or Vimeo link or id, or another https link.");
+  if (!ref) throw new InvalidInput("videoInvalid");
   await checkTarget(context, tournamentId, gameId);
   const [row] = await context.db.insert(media).values({ tournamentId, gameId, kind: "video", caption, ...ref }).returning();
   return toItem(row);
@@ -164,12 +164,12 @@ export async function updateMedia(context: ServiceContext, id: number, change: M
   const patch: Partial<typeof media.$inferInsert> = {};
   if (change.caption !== undefined) patch.caption = cleanCaption(change.caption);
   if (change.category !== undefined) patch.category = cleanCategory(change.category);
-  if (change.move !== undefined && change.move !== "up" && change.move !== "down") throw new InvalidInput("Move up or down.");
+  if (change.move !== undefined && change.move !== "up" && change.move !== "down") throw new InvalidInput("moveInvalid");
 
   return context.db.transaction(async (tx) => {
     const [row] = await tx.select().from(media).where(eq(media.id, id)).for("update");
     if (!row) return null;
-    if (row.kind === "video" && patch.category) throw new InvalidInput("A video has no category.");
+    if (row.kind === "video" && patch.category) throw new InvalidInput("videoNoCategory");
 
     if (patch.category !== undefined && patch.category !== row.category) {
       // It goes to the end of the images of its new category

@@ -15,13 +15,13 @@ export async function POST(request: Request, { params }: Params) {
   const id = parseId((await params).id);
   if (id === null) return notFound();
   const length = Number(request.headers.get("content-length"));
-  if (Number.isFinite(length) && length > MAX_UPLOAD_BYTES + 256 * 1024) return errorResponse(new InvalidInput("The image is too large: the limit is 20 MB."));
+  if (Number.isFinite(length) && length > MAX_UPLOAD_BYTES + 256 * 1024) return errorResponse(new InvalidInput("imageTooLarge"));
 
   let form: FormData;
   try {
     form = await request.formData();
   } catch {
-    return errorResponse(new InvalidInput("Send a form with the field image or video."));
+    return errorResponse(new InvalidInput("formWithFields"));
   }
   const text = (name: string) => {
     const value = form.get(name);
@@ -29,7 +29,7 @@ export async function POST(request: Request, { params }: Params) {
   };
   const gameText = text("gameId")?.trim() ?? "";
   const gameId = gameText === "" ? null : parseId(gameText);
-  if (gameText !== "" && gameId === null) return errorResponse(new InvalidInput("The game is not valid."));
+  if (gameText !== "" && gameId === null) return errorResponse(new InvalidInput("gameInvalid"));
 
   const image = form.get("image");
   const video = text("video");
@@ -38,5 +38,5 @@ export async function POST(request: Request, { params }: Params) {
     return respond((context) => addImage(context, getStorage(), id, { bytes, gameId, category: text("category"), caption: text("caption") }), 201);
   }
   if (video !== null) return respond((context) => addVideo(context, id, { video, gameId, caption: text("caption") }), 201);
-  return errorResponse(new InvalidInput("Send the field image (a file) or video (a link)."));
+  return errorResponse(new InvalidInput("imageOrVideo"));
 }

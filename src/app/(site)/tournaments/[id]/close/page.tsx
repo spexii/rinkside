@@ -2,12 +2,14 @@ import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
+import { errorText } from "@/i18n/errors";
 import { guarded, requestContext } from "@/app/serviceContext";
 import { tournaments } from "@/db/schema";
 import { titled } from "@/i18n/server";
 import { can } from "@/policy/policy";
 import { require } from "@/services/context";
 import { InvalidInput } from "@/services/errors";
+import type { ClosingRow } from "@/services/playoffs";
 import { previewClosing, type ClosingProposal } from "@/services/playoffs";
 import { ClosingForm } from "./ClosingForm";
 
@@ -28,7 +30,7 @@ export default async function ClosePage({ params }: PageProps<"/tournaments/[id]
         proposal = await previewClosing(context, id);
       } catch (error) {
         if (!(error instanceof InvalidInput)) throw error;
-        problem = error.message;
+        problem = errorText(error, await getTranslations("errors"));
       }
     }
     return { t, proposal, problem, canReopen: can(context.actor, "tournament:reopen", context.settings) };
@@ -36,6 +38,19 @@ export default async function ClosePage({ params }: PageProps<"/tournaments/[id]
   if (!data) notFound();
   const { t, proposal, problem, canReopen } = data;
   const tr = await getTranslations("closing");
+  const errors = await getTranslations("errors");
+  const basisText = ({ basis }: ClosingRow) => {
+    switch (basis?.type) {
+      case "final-winner": return errors("basisFinalWinner");
+      case "final-loser": return errors("basisFinalLoser");
+      case "bronze-winner": return errors("basisBronzeWinner");
+      case "bronze-loser": return errors("basisBronzeLoser");
+      case "middle-group": return errors("basisMiddleGroup", { group: basis.group, place: basis.place });
+      case "division-place": return errors("basisDivisionPlace", { place: basis.place });
+      case "disqualified": return errors("basisDisqualified");
+      default: return errors("basisCompensation");
+    }
+  };
 
   return (
     <main className="flex flex-col gap-6">
@@ -56,7 +71,7 @@ export default async function ClosePage({ params }: PageProps<"/tournaments/[id]
             <tbody>
               {proposal.rows.map((r) => (
                 <tr key={r.playerId} className="border-b border-current/10">
-                  <td className="py-1 pr-2">{r.rank}</td><td className="pr-2">{r.name}</td><td className="pr-2 opacity-70">{r.info}</td><td className="text-right">{r.points}</td>
+                  <td className="py-1 pr-2">{r.rank}</td><td className="pr-2">{r.name}</td><td className="pr-2 opacity-70">{basisText(r)}</td><td className="text-right">{r.points}</td>
                 </tr>
               ))}
             </tbody>

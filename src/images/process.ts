@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { ServiceError } from "@/services/errors";
 
 /** The limit of an upload. */
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
@@ -8,12 +9,7 @@ const THUMB_SIDE = 320;
 /** A photo of 50 megapixels is already large; more is refused before it is decoded (a decompression bomb). */
 const MAX_PIXELS = 50_000_000;
 
-export class NotAnImage extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "NotAnImage";
-  }
-}
+export class NotAnImage extends ServiceError {}
 
 export interface ProcessedImage {
   image: Buffer;
@@ -29,7 +25,7 @@ export async function processImage(bytes: Uint8Array): Promise<ProcessedImage> {
   const input = () => sharp(bytes, { limitInputPixels: MAX_PIXELS, failOn: "error" });
   try {
     const { format } = await input().metadata();
-    if (format !== "jpeg" && format !== "png") throw new NotAnImage("The file must be a JPEG or a PNG image.");
+    if (format !== "jpeg" && format !== "png") throw new NotAnImage("notImage");
 
     // `rotate()` with no argument applies the EXIF orientation. Sharp writes no metadata unless asked.
     const resized = () => input().rotate().resize({ width: FULL_SIDE, height: FULL_SIDE, fit: "inside", withoutEnlargement: true });
@@ -43,6 +39,6 @@ export async function processImage(bytes: Uint8Array): Promise<ProcessedImage> {
     return { image, extension: format === "png" ? "png" : "jpg", thumbnail };
   } catch (error) {
     if (error instanceof NotAnImage) throw error;
-    throw new NotAnImage("The file must be a JPEG or a PNG image that can be read (and not huge).");
+    throw new NotAnImage("imageUnreadable");
   }
 }

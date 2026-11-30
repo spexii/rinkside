@@ -10,13 +10,13 @@ export async function POST(request: Request) {
   // Refuse a big body before reading it
   const length = Number(request.headers.get("content-length"));
   if (Number.isFinite(length) && length > MAX_PHOTO_BYTES + 64 * 1024) {
-    return errorResponse(new InvalidInput("The photo is too large to read: the limit is 5 MB."));
+    return errorResponse(new InvalidInput("photoTooLarge"));
   }
   let image: FormDataEntryValue | null;
   try {
     image = (await request.formData()).get("image");
   } catch {
-    return errorResponse(new InvalidInput("Send the photo as a form with a field named image."));
+    return errorResponse(new InvalidInput("photoForm"));
   }
   const bytes = image instanceof File ? new Uint8Array(await image.arrayBuffer()) : new Uint8Array();
   return respond((context) => readStatsPhoto(context, getPhotoReader(), bytes));
