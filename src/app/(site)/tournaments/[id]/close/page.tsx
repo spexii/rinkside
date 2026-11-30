@@ -1,15 +1,17 @@
 import { eq } from "drizzle-orm";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { guarded, requestContext } from "@/app/serviceContext";
 import { tournaments } from "@/db/schema";
+import { titled } from "@/i18n/server";
 import { can } from "@/policy/policy";
 import { require } from "@/services/context";
 import { InvalidInput } from "@/services/errors";
 import { previewClosing, type ClosingProposal } from "@/services/playoffs";
 import { ClosingForm } from "./ClosingForm";
 
-export const metadata = { title: "Playoffs and closing" };
+export const generateMetadata = titled("closing");
 
 export default async function ClosePage({ params }: PageProps<"/tournaments/[id]/close">) {
   const id = Number((await params).id);
@@ -33,22 +35,23 @@ export default async function ClosePage({ params }: PageProps<"/tournaments/[id]
   });
   if (!data) notFound();
   const { t, proposal, problem, canReopen } = data;
+  const tr = await getTranslations("closing");
 
   return (
     <main className="flex flex-col gap-6">
       <header>
-        <h1 className="text-3xl font-bold">Playoffs and closing of {t.name}</h1>
-        <Link href={`/tournaments/${t.id}`} className="text-sm underline-offset-4 hover:underline">Back to the tournament</Link>
+        <h1 className="text-3xl font-bold">{tr("title", { name: t.name })}</h1>
+        <Link href={`/tournaments/${t.id}`} className="text-sm underline-offset-4 hover:underline">{tr("back")}</Link>
       </header>
       <ClosingForm tournamentId={t.id} closed={t.closed} canReopen={canReopen} canClose={proposal !== null} />
-      {t.closed && <p className="opacity-70">The tournament is closed. The final standings are on the tournament page.</p>}
-      {problem && <p className="opacity-70">Not ready to close: {problem}</p>}
+      {t.closed && <p className="opacity-70">{tr("isClosed")}</p>}
+      {problem && <p className="opacity-70">{tr("notReady", { problem: problem ?? "" })}</p>}
       {proposal && (
         <section>
-          <h2 className="mb-2 text-xl font-semibold">Final standings if closed now</h2>
+          <h2 className="mb-2 text-xl font-semibold">{tr("proposalHeading")}</h2>
           <table className="w-full text-left text-sm">
             <thead className="border-b border-current/20 opacity-70">
-              <tr><th className="py-1 pr-2">#</th><th className="pr-2">Player</th><th className="pr-2">Decided by</th><th className="text-right">Points</th></tr>
+              <tr><th className="py-1 pr-2">#</th><th className="pr-2">{tr("player")}</th><th className="pr-2">{tr("decidedBy")}</th><th className="text-right">{tr("points")}</th></tr>
             </thead>
             <tbody>
               {proposal.rows.map((r) => (

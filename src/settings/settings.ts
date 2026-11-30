@@ -2,12 +2,15 @@ import type { Database } from "@/db/client";
 import { siteSettings, users } from "@/db/schema";
 import { DEFAULT_LOTTERY_CONFIG } from "@/domain/lottery";
 import { DEFAULT_RANKING_CONFIG } from "@/domain/ranking";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/locales";
 import type { ReadAccess } from "@/policy/policy";
 
 /** The settings of the site that are edited in the interface. A missing setting has its default. */
 export interface SiteSettings {
   /** The name shown in the header and the title. */
   siteName: string;
+  /** The language of the interface. */
+  language: Locale;
   /** Who has to sign in to read. The default is everybody, as in the app Rinkside was rewritten from. */
   readAccess: ReadAccess;
   /** How much each of the last official tournaments counts in the all-time ranking, the newest first (1 = in full). */
@@ -20,6 +23,7 @@ export interface SiteSettings {
 
 export const DEFAULT_SETTINGS: SiteSettings = {
   siteName: "Rinkside",
+  language: DEFAULT_LOCALE,
   readAccess: "members",
   rankingWeights: [...DEFAULT_RANKING_CONFIG.weights],
   compensationPoints: DEFAULT_RANKING_CONFIG.compensationPoints,
@@ -31,6 +35,7 @@ const numbers = (value: unknown, min: number, max: number, lowest: number, highe
 
 const validators: { [K in keyof SiteSettings]: (value: unknown) => value is SiteSettings[K] } = {
   siteName: (value): value is string => typeof value === "string" && value.trim().length > 0 && value.length <= 100,
+  language: (value): value is Locale => isLocale(value),
   readAccess: (value): value is ReadAccess => value === "members" || value === "public",
   rankingWeights: (value): value is number[] => numbers(value, 1, 10, 0, 1),
   compensationPoints: (value): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 100000,

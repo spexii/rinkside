@@ -1,7 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getTranslations } from "next-intl/server";
 import { attempt, field, type FormState } from "@/app/formState";
+import { isLocale } from "@/i18n/locales";
 import { requestContext } from "@/app/serviceContext";
 import { getAuth } from "@/auth/server";
 import { isRole } from "@/policy/roles";
@@ -35,7 +37,7 @@ export async function addUser(_state: FormState, form: FormData): Promise<FormSt
     });
   });
   if (!state.error) revalidatePath("/admin/users");
-  return state.error ? state : { message: "The account was made." };
+  return state.error ? state : { message: (await getTranslations("admin"))("accountMade") };
 }
 
 /** The intent is "save" (role, player and ban) or "password". */
@@ -47,7 +49,7 @@ export async function changeUser(_state: FormState, form: FormData): Promise<For
     const context = await requestContext();
     if (intent === "password") {
       await setUserPassword(context, getAuth(), id, field(form, "password"));
-      message = "The password was changed and the user signed out.";
+      message = (await getTranslations("admin"))("passwordChanged");
     } else {
       const role = field(form, "role");
       if (!isRole(role)) throw new InvalidInput("Unknown role.");
@@ -57,7 +59,7 @@ export async function changeUser(_state: FormState, form: FormData): Promise<For
         banned: form.get("banned") === "on",
         banReason: field(form, "banReason"),
       });
-      message = "Saved.";
+      message = (await getTranslations("common"))("saved");
     }
   });
   revalidatePath("/admin/users");
@@ -66,11 +68,14 @@ export async function changeUser(_state: FormState, form: FormData): Promise<For
 
 export async function saveSettings(_state: FormState, form: FormData): Promise<FormState> {
   const readAccess = field(form, "readAccess");
+  const language = field(form, "language");
   const state = await attempt(async () => {
     const context = await requestContext();
     if (readAccess !== "members" && readAccess !== "public") throw new InvalidInput("Unknown read access.");
+    if (!isLocale(language)) throw new InvalidInput("Unknown language.");
     await saveSiteSettings(context, {
       siteName: field(form, "siteName"),
+      language,
       readAccess,
       rankingWeights: list(field(form, "rankingWeights"), "ranking weights"),
       compensationPoints: Number(field(form, "compensationPoints")),
@@ -79,5 +84,5 @@ export async function saveSettings(_state: FormState, form: FormData): Promise<F
     await saveRankingPoints(context, list(field(form, "rankingPoints"), "ranking points"));
   });
   revalidatePath("/", "layout");
-  return state.error ? state : { message: "Saved." };
+  return state.error ? state : { message: (await getTranslations("common"))("saved") };
 }

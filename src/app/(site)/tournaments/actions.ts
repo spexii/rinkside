@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { attempt, field, idOf, type FormState } from "@/app/formState";
 import { requestContext } from "@/app/serviceContext";
@@ -104,12 +105,13 @@ export async function changeEntries(_state: FormState, form: FormData): Promise<
 export async function runTournamentTool(_state: FormState, form: FormData): Promise<FormState> {
   const id = idOf(form);
   const intent = field(form, "intent");
+  const t = await getTranslations("actions");
   let done = "";
   const state = await attempt(async () => {
     const context = await requestContext();
-    if (intent === "generate") done = `${await generateSchedule(context, id)} games made.`;
-    else if (intent === "clear") done = `${await clearSchedule(context, id)} games deleted.`;
-    else if (intent === "draw") done = `The pick order was drawn for ${(await drawPickOrder(context, id)).length} players.`;
+    if (intent === "generate") done = t("scheduleMade", { count: await generateSchedule(context, id) });
+    else if (intent === "clear") done = t("scheduleCleared", { count: await clearSchedule(context, id) });
+    else if (intent === "draw") done = t("pickDrawn", { count: (await drawPickOrder(context, id)).length });
   });
   if (state.error) return state;
   revalidatePath(`/tournaments/${id}`, "layout");
@@ -153,22 +155,23 @@ export async function changeGames(_state: FormState, form: FormData): Promise<Fo
 export async function runClosing(_state: FormState, form: FormData): Promise<FormState> {
   const id = idOf(form);
   const intent = field(form, "intent");
+  const t = await getTranslations("actions");
   let done = "";
   const state = await attempt(async () => {
     const context = await requestContext();
     if (intent === "plan") {
       const result = await planPlayoffs(context, id);
       done =
-        result.status === "created" ? `${result.created} playoff games made.`
-        : result.status === "waiting" ? "The games of the last round are not all decided yet."
-        : result.status === "open" ? "All the games exist, the last ones are not played yet."
-        : "All the playoff games are played.";
+        result.status === "created" ? t("playoffsMade", { count: result.created })
+        : result.status === "waiting" ? t("waiting")
+        : result.status === "open" ? t("open")
+        : t("allPlayed");
     } else if (intent === "close") {
       await closeTournament(context, id);
-      done = "The tournament is closed.";
+      done = t("closed");
     } else if (intent === "reopen") {
       await reopenTournament(context, id);
-      done = "The tournament is open again.";
+      done = t("reopened");
     }
   });
   if (state.error) return state;

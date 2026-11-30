@@ -1,11 +1,14 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { guarded, requestContext } from "@/app/serviceContext";
 import { can } from "@/policy/policy";
+import { titled } from "@/i18n/server";
 import { listPlayers } from "@/services/players";
 
-export const metadata = { title: "Players" };
+export const generateMetadata = titled("players");
 
 export default async function PlayersPage() {
+  const t = await getTranslations("players");
   const { players, canCreate } = await guarded(async () => {
     const context = await requestContext();
     return { players: await listPlayers(context), canCreate: can(context.actor, "player:create", context.settings) };
@@ -14,15 +17,15 @@ export default async function PlayersPage() {
   return (
     <main className="flex flex-col gap-4">
       <div className="flex items-baseline justify-between">
-        <h1 className="text-3xl font-bold">Players</h1>
-        {canCreate && <Link href="/players/new" className="text-sm underline-offset-4 hover:underline">Add a player</Link>}
+        <h1 className="text-3xl font-bold">{t("title")}</h1>
+        {canCreate && <Link href="/players/new" className="text-sm underline-offset-4 hover:underline">{t("add")}</Link>}
       </div>
       {players.length === 0 ? (
-        <p className="opacity-70">No players yet.</p>
+        <p className="opacity-70">{t("none")}</p>
       ) : (
         <table className="w-full text-left text-sm">
           <thead className="border-b border-current/20 opacity-70">
-            <tr><th className="py-1 pr-2">Player</th><th className="pr-2 text-right">Ranking</th><th className="pr-2 text-right">Tournaments</th><th className="text-right">Titles</th></tr>
+            <tr><th className="py-1 pr-2">{t("player")}</th><th className="pr-2 text-right">{t("ranking")}</th><th className="pr-2 text-right">{t("tournaments")}</th><th className="text-right">{t("titles")}</th></tr>
           </thead>
           <tbody>
             {players.map((p) => (

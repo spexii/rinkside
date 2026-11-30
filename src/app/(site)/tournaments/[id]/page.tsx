@@ -1,14 +1,15 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { guarded, requestContext } from "@/app/serviceContext";
+import { getDateFormatter } from "@/i18n/server";
+import { roundKey } from "@/i18n/rounds";
 import { can } from "@/policy/policy";
 import { listGames } from "@/services/games";
 import { listMedia } from "@/services/media";
 import { getTournament } from "@/services/tournaments";
 import { Gallery } from "./Gallery";
 
-const ROUNDS: Record<number, string> = { 99: "Wild card", 5: "Eighthfinals", 4: "Quarterfinals", 3: "Semifinals", 2: "Bronze game", 1: "Final" };
-const WIN_SUFFIX: Record<number, string> = { 2: " OT", 3: " SO", 4: " (walkover)" };
 
 export default async function TournamentPage({ params }: PageProps<"/tournaments/[id]">) {
   const id = Number((await params).id);
@@ -28,24 +29,26 @@ export default async function TournamentPage({ params }: PageProps<"/tournaments
   });
   if (!view) notFound();
   const { tournament: t } = view;
+  const [tr, rounds, date] = await Promise.all([getTranslations("tournaments"), getTranslations("rounds"), getDateFormatter()]);
+  const suffix = (winType: number) => (winType === 2 ? ` ${tr("suffixOT")}` : winType === 3 ? ` ${tr("suffixSO")}` : winType === 4 ? ` (${tr("suffixWalkover")})` : "");
 
   return (
     <main className="flex flex-col gap-8">
       <header className="flex flex-col gap-1">
         <h1 className="text-3xl font-bold">{t.name}</h1>
         <p className="text-sm opacity-70">
-          {t.startDate}{t.endDate && t.endDate !== t.startDate ? ` – ${t.endDate}` : ""} · {t.place} · {t.game} on {t.console}
-          {t.official ? "" : " · unofficial"}{t.closed ? " · closed" : ""}
+          {date(t.startDate)}{t.endDate && t.endDate !== t.startDate ? ` – ${date(t.endDate)}` : ""} · {t.place} · {t.game} · {t.console}
+          {t.official ? "" : ` · ${tr("unofficial")}`}{t.closed ? ` · ${tr("closedShort")}` : ""}
         </p>
         {(canEdit || canManageMedia) && (
           <p className="flex gap-4 text-sm">
-            {canManageMedia && <Link href={`/tournaments/${t.id}/media`} className="underline-offset-4 hover:underline">Images and videos</Link>}
+            {canManageMedia && <Link href={`/tournaments/${t.id}/media`} className="underline-offset-4 hover:underline">{tr("linkMedia")}</Link>}
             {canEdit && (
               <>
-                <Link href={`/tournaments/${t.id}/edit`} className="underline-offset-4 hover:underline">Edit</Link>
-                <Link href={`/tournaments/${t.id}/entries`} className="underline-offset-4 hover:underline">Entries</Link>
-                <Link href={`/tournaments/${t.id}/games`} className="underline-offset-4 hover:underline">Games</Link>
-                <Link href={`/tournaments/${t.id}/close`} className="underline-offset-4 hover:underline">Playoffs and closing</Link>
+                <Link href={`/tournaments/${t.id}/edit`} className="underline-offset-4 hover:underline">{tr("linkEdit")}</Link>
+                <Link href={`/tournaments/${t.id}/entries`} className="underline-offset-4 hover:underline">{tr("linkEntries")}</Link>
+                <Link href={`/tournaments/${t.id}/games`} className="underline-offset-4 hover:underline">{tr("linkGames")}</Link>
+                <Link href={`/tournaments/${t.id}/close`} className="underline-offset-4 hover:underline">{tr("linkClose")}</Link>
               </>
             )}
           </p>
@@ -55,20 +58,20 @@ export default async function TournamentPage({ params }: PageProps<"/tournaments
 
       {media.length > 0 && (
         <section>
-          <h2 className="mb-2 text-xl font-semibold">Images and videos</h2>
+          <h2 className="mb-2 text-xl font-semibold">{tr("mediaHeading")}</h2>
           <Gallery items={media} />
         </section>
       )}
 
       {view.results.length > 0 && (
         <section>
-          <h2 className="mb-2 text-xl font-semibold">Final standings</h2>
+          <h2 className="mb-2 text-xl font-semibold">{tr("finalStandings")}</h2>
           <ol className="grid gap-1 sm:grid-cols-2">
             {view.results.map((r) => (
               <li key={r.rank} className="flex gap-2">
                 <span className="w-8 text-right opacity-70">{r.rank}.</span>
                 <span>{r.name}</span>
-                <span className="ml-auto text-sm opacity-70">{r.compensation ? "compensation " : ""}{r.points} pts</span>
+                <span className="ml-auto text-sm opacity-70">{r.compensation ? `${tr("compensationPrefix")} ` : ""}{tr("pts", { points: r.points })}</span>
               </li>
             ))}
           </ol>
@@ -78,25 +81,25 @@ export default async function TournamentPage({ params }: PageProps<"/tournaments
       {view.divisions.map((d) => (
         <section key={d.division}>
           <h2 className="mb-2 text-xl font-semibold">
-            {view.divisions.length > 1 ? `Division ${d.division}` : "Standings"}
-            <span className="ml-3 text-sm font-normal opacity-70">{d.gamesPlayed}/{d.gamesTotal} games played</span>
+            {view.divisions.length > 1 ? tr("division", { n: d.division }) : tr("standings")}
+            <span className="ml-3 text-sm font-normal opacity-70">{tr("gamesPlayed", { played: d.gamesPlayed, total: d.gamesTotal })}</span>
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-current/20 opacity-70">
                 <tr>
-                  <th className="py-1 pr-2">#</th><th className="pr-2">Player</th><th className="pr-2">Team</th>
-                  <th className="pr-2 text-right">GP</th><th className="pr-2 text-right">W</th><th className="pr-2 text-right">OTW</th>
-                  <th className="pr-2 text-right">OTL</th><th className="pr-2 text-right">L</th>
-                  <th className="pr-2 text-right">GF</th><th className="pr-2 text-right">GA</th><th className="pr-2 text-right">+/-</th>
-                  <th className="text-right">Pts</th>
+                  <th className="py-1 pr-2">#</th><th className="pr-2">{tr("colPlayer")}</th><th className="pr-2">{tr("colTeam")}</th>
+                  <th className="pr-2 text-right">{tr("colGP")}</th><th className="pr-2 text-right">{tr("colW")}</th><th className="pr-2 text-right">{tr("colOTW")}</th>
+                  <th className="pr-2 text-right">{tr("colOTL")}</th><th className="pr-2 text-right">{tr("colL")}</th>
+                  <th className="pr-2 text-right">{tr("colGF")}</th><th className="pr-2 text-right">{tr("colGA")}</th><th className="pr-2 text-right">{tr("colDiff")}</th>
+                  <th className="text-right">{tr("colPts")}</th>
                 </tr>
               </thead>
               <tbody>
                 {d.rows.map((r) => (
                   <tr key={r.id} className={`border-b border-current/10 ${r.disqualified ? "opacity-50" : ""}`}>
                     <td className="py-1 pr-2">{r.place}</td>
-                    <td className="pr-2">{r.name}{r.disqualified ? " (disqualified)" : ""}</td>
+                    <td className="pr-2">{r.name}{r.disqualified ? ` (${tr("disqualified")})` : ""}</td>
                     <td className="pr-2">{r.team?.initials ?? ""}</td>
                     <td className="pr-2 text-right">{r.games}</td><td className="pr-2 text-right">{r.wins}</td>
                     <td className="pr-2 text-right">{r.overtimeWins}</td><td className="pr-2 text-right">{r.overtimeLosses}</td>
@@ -113,12 +116,12 @@ export default async function TournamentPage({ params }: PageProps<"/tournaments
 
       {view.playoffRounds.length > 0 && (
         <section className="flex flex-col gap-6">
-          <h2 className="text-xl font-semibold">Playoffs</h2>
+          <h2 className="text-xl font-semibold">{tr("playoffs")}</h2>
           {view.playoffRounds.map((round) => (
             <div key={round.gameType}>
               <h3 className="mb-2 font-semibold">
-                {ROUNDS[round.gameType]}
-                {round.bestOf > 1 && <span className="ml-2 text-sm font-normal opacity-70">best of {round.bestOf}</span>}
+                {roundKey(round.gameType) ? rounds(roundKey(round.gameType)!) : ""}
+                {round.bestOf > 1 && <span className="ml-2 text-sm font-normal opacity-70">{tr("bestOf", { n: round.bestOf })}</span>}
               </h3>
               <ul className="grid gap-3 sm:grid-cols-2">
                 {round.series.map((s) => (
@@ -132,7 +135,7 @@ export default async function TournamentPage({ params }: PageProps<"/tournaments
                     <ul className="mt-2 border-t border-current/10 pt-2 text-xs opacity-70">
                       {s.games.map((g) => (
                         <li key={g.id}>
-                          {g.home.name} {g.closed ? `${g.homeScore} – ${g.awayScore}${WIN_SUFFIX[g.winType] ?? ""}` : "–"} {g.away.name}
+                          {g.home.name} {g.closed ? `${g.homeScore} – ${g.awayScore}${suffix(g.winType)}` : "–"} {g.away.name}
                         </li>
                       ))}
                     </ul>
@@ -144,7 +147,7 @@ export default async function TournamentPage({ params }: PageProps<"/tournaments
         </section>
       )}
 
-      {view.entries.length === 0 && <p className="opacity-70">No players yet.</p>}
+      {view.entries.length === 0 && <p className="opacity-70">{tr("noPlayers")}</p>}
     </main>
   );
 }

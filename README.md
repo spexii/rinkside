@@ -1,72 +1,89 @@
-# Rinkside
+# TODO
 
-Open-source, self-hostable hockey tournament manager.
+Project-level to-do list. The first code has not been written yet, see [docs/architecture.md](docs/architecture.md).
+Items marked **(also PHP)** are also in the source app's TODO, to be fixed there too.
 
-Run your own tournament or league: teams, players, schedules, game results,
-standings, brackets, photos and stats. One Docker setup, host it wherever you like.
+## Start
 
-> **Status:** early development. The rules of the tournament (scoring, tie-breaks, standings, playoffs,
-> schedules, lottery, rankings) are written and tested as a pure TypeScript library in `src/domain`. There is no
-> database or interface yet.
+- [x] Project skeleton: Next.js 16.4.6, TypeScript strict, lint, Vitest, Docker, CI, Dependabot. Node 26 (LTS since October 2026).
+      The newest version was used on 2026-11-27, check the advisories again when starting real work.
+- [x] `CONTRIBUTING.md` (how to run it, where things go).
+- [ ] Maybe later, if outside contributors arrive: require a DCO sign-off (`git commit -s`) with a CI check.
+      Contributions are already under the AGPL by GitHub's terms, so this is only extra provenance.
+- [ ] Footer "source code" link, configurable (AGPL network notice).
 
-## Background
+## Domain layer
 
-Rinkside grows out of a long-running, mostly hand-written PHP (CakePHP) application that has managed a group
-of friends' NHL video game tournaments for years (private repository). Rinkside is its rewrite as a general,
-open-source tournament manager on a modern stack, developed with AI assistance. The behaviour of the original
-app is documented in [docs/spec](docs/spec/README.md) and is the specification the rewrite is checked against. The planned design is in [docs/architecture.md](docs/architecture.md).
+Done (`src/domain`, ported from the source app with its tests, and checked against the PHP code where it is deterministic):
+scoring, tie-break and cross-group order, division table, final ranking, playoff series and planner, round robin
+schedule and home/away balancer, lottery, all-time ranking with the inactivity rule, closing (points, trophies),
+formats and middle groups.
 
-## Goals
+Next, following [docs/architecture.md](docs/architecture.md):
 
-- Self-hostable with a single `docker compose up`
-- Tournament formats: round robin, groups, playoffs and brackets
-- Configurable points and tie-break rules
-- Multiple tournaments per install
-- English by default, translations welcome
-- Themeable (logo, colors, banner)
-- Documented JSON API, so others can build apps on top of it
+- [x] Database schema (Drizzle) and the first migration, from [docs/spec/domain-model.md](docs/spec/domain-model.md).
+- [x] Auth tables and configuration (Better Auth): username or email with a password, no sign-up, roles user, moderator
+  and admin, ban, and the optional link of a user to a player. The route is `/api/auth/*`.
+- [x] Policy module (`src/policy`): what each role may do, from the permissions of the source app. Every action has a
+  rule and a test, and anything else is denied.
+- [x] The "who must sign in to read" site setting (`readAccess`, `members` by default) and the first-run setup page that
+  makes the first admin, with a login page and sign-out. Settings are in `src/settings`.
+- [x] Settings screen for the admin (site name, read access, ranking and lottery settings).
+- [x] End-to-end test (Playwright): setup, sign-in and sign-out, a tournament from entries to closing, and what a plain user may do. More flows (settings, bans, player edits) can be added.
+- [ ] Use the policy in the pages and API as they are built: every service takes the actor and calls `assertCan`.
+- [ ] Admin screens for users: make an account, set a password, change the role, link a player, ban.
+- [ ] Mail is optional: password reset and email verification only when SMTP is set up. Until then an admin resets.
+- [x] Run the migrations when the container starts (`docker/entrypoint.sh`, a bundled `migrate.cjs`, a database lock).
+- [ ] The service layer that uses the domain and checks permissions. Started: `src/services` has the context (database,
+  actor, settings) and the reads of tournaments, players and the all-time ranking, with pages. Also teams, the stats table
+  and the trophies. The playoff rounds and series are shown too. Writes: players and teams (add, edit, delete) are done; tournaments and entries are done too; the schedule and the pick order lottery too; entering and closing game results too (the form has the optional stats too, in a fold-out; the photo reader fills them from a photo of the stats screen, not stored; uploads are below); playoffs and closing too (seeds are in the standings now); the admin screens (users and settings, including the ranking weights, compensation, ranking points and lottery weights) too. The middle phase formats, a bronze game left out, and editing the proposed places before closing are not done.
+- [ ] Stats: split by tournament, filter disqualified players, and a differential test of `playerStats` against the PHP
+  stats (the formulas were ported by reading the code).
+- [ ] The ranking settings (weights, compensation points) are the defaults in code: move them to the site settings.
+- [ ] Standings and ranking must not crash on a closed draw: old data can have one (an import found it), and the
+  domain throws on a draw. Saving a game rejects draws now; decide how bad data that is already there is shown.
+- [x] Auth (Better Auth), the setup page, the first screens.
+- [~] `/api/v1`: the read side and the OpenAPI document are done (session cookie). Still to do: API tokens for other apps, the write side, typed response schemas in the OpenAPI document.
 
-## Development
+- [~] Media: uploads, thumbnails, categories, order, videos and the gallery are done (services, API, a page for moderators). Still to do: crop and rotate in the browser before uploading, profile pictures and team logos, a button on the game row to attach a photo to a game and read it in one step, a check of the Origin header on the form posts of the API, removing the files when a tournament is deleted (the rows go with it, the files stay).
 
-You need Node 26 and pnpm (`npm install --global pnpm`), or just Docker.
+- [~] i18n (next-intl): the interface, the dates and the messages of the actions are in English and Finnish, by a site setting. Still to do: the messages of the services (about 120 `InvalidInput` and `InUse` messages: give them a key and values), the "decided by" texts of the closing page (from the domain), a language of each user, and the info pages.
 
-```bash
-pnpm install
-pnpm dev          # http://localhost:3000
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
-pnpm build:migrate && pnpm test:e2e   # browser tests, see below
-```
+## Rules and settings to build (decided)
 
-The browser tests (Playwright) start the built app on a fresh database. Point `E2E_ADMIN_URL` at a PostgreSQL server
-they may create a database in (the same one as `TEST_DATABASE_URL` works), and install a browser once with
-`pnpm exec playwright install chromium`.
+- [ ] Points system as a **tournament setting**, default 3-2-1-0, computed from the scores and win type.
+- [ ] Site setting: login required for everyone (default, as in the source) or only for moderators and admins.
+- [ ] Ranking settings: window of 4 tournaments, weights 1 / 0.75 / 0.5 / 0.25, compensation points 600.
+- [ ] **Inactive players get no compensation points (also PHP).** Done in Rinkside's domain layer
+      (`compensationCandidates`, with tests); the PHP app and the screens are left. A player who has not played in any of the last
+      four official closed tournaments is inactive and gets no compensation. Playing a tournament resets this.
+      Settle the edge cases with tests: the window is the four tournaments before the one being closed, and a
+      disqualified tournament does not count as playing.
+- [ ] Link users to players (optional), players edit their own profile.
 
-Run the whole thing the way it is hosted (the app and PostgreSQL):
+## Fix, do not copy (from the source app)
 
-```bash
-cp .env.example .env   # set a database password
-docker compose up -d --build
-```
+Each of these should be done right in Rinkside. Where marked, fix them in the PHP app as well.
 
-Health check: `http://localhost:3000/api/v1/health`.
-
-### Reading stats from a photo (optional)
-
-Set `ANTHROPIC_API_KEY` in `.env` and moderators get a "Read from a photo" button on the games page: pick a photo of the end-of-game stats screen and the form is filled for you to check and save. Nothing is saved by the reading, and what cannot be read is left empty. `PHOTO_READER_MODEL` picks the model (default `claude-sonnet-5-5`). Each reading is one paid call to the Anthropic API, only when the button is pressed; without a key the feature is off. The photo is sent to the API and is not stored.
-
-### Images and videos
-
-Moderators add images and videos on the tournament's "Images and videos" page: to the tournament or to one of its games, with a caption and the category stats or pose, and move images up and down. An image is checked by its content (JPEG or PNG, up to 20 MB), turned upright, stripped of all metadata, kept at most 2400 px wide and given a thumbnail. Videos are a YouTube or Vimeo link or id, or another https link. The files are in `MEDIA_DIR` (default `./media`, the `media` volume of the Docker setup): back that volume up with the database.
-
-The read API is under `/api/v1` (tournaments, players, teams, stats, trophies, ranking) and is described at `/api/v1/openapi.json`. It uses the session cookie of a signed-in user, so who may read follows the site setting; tokens for other apps are still to come, and so are writes through the API except for media and the photo reader.
-
-The planned design is in [docs/architecture.md](docs/architecture.md), the behaviour to build in [docs/spec](docs/spec/README.md).
-
-## License
-
-[AGPL-3.0](LICENSE). Self-hosting for your own league is unaffected. If you run a modified version as a service, you must share your changes.
-
-Contributions are accepted under the same license.
+- [ ] **Rewrite the standings as pure functions (also PHP).** The source's `getStandings2()` is one method of
+      about 600 lines with magic numbers for game types and dead code. In Rinkside: a `GameType` enum, small
+      functions in `domain/standings`, written test-first from the PHP tests. In the PHP app: refactor it with
+      tests written first, and check whether the old `getStandings()` is still used.
+- [ ] **Game points computed, not typed (also PHP).** Derive points from the scores and win type.
+- [ ] Escape player and team names everywhere (also PHP: `close.php` and other templates still print them raw).
+- [ ] Re-read the user and role on each request instead of trusting the role in the session (also PHP).
+- [ ] Write the past playoff structures down as presets of the formats (the source never wrote them down as
+      rules, see its TODO).
+- [ ] Tests for the write flows the source left untested: add and edit of tournaments and games, closing,
+      users (also PHP).
+- [ ] Quirks of the source's final ranking, found while porting it (`getStandings2`). Rinkside handles them on
+      purpose, check them in the PHP app too (also PHP):
+      - The final and the bronze game are read with `first()`, so a best-of series of more than one game would only
+        use its first game. Rinkside takes the winner of the series. Check what prod data has (best-of values of
+        the final and the bronze game).
+      - A semifinal that is not decided is treated as won by the away player. Rinkside is "not ready" until both
+        semifinals have a winner.
+      - A disqualified player who is placed by the playoffs is also added to the end of the ranking, so appears
+        twice. Rinkside lists the entry once, in its playoff place. Decide what a disqualified medalist should get.
+      - The code that ranks the quarterfinal losers is commented out ("not in use yet?"). Not ported.
+- [ ] Real migrations instead of hand-run SQL files.

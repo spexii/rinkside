@@ -109,7 +109,7 @@ test("a moderator makes a tournament, adds the entries and makes the schedule", 
     await page.locator('select[name="division"]').first().selectOption("1");
     await page.locator('select[name="teamId"]').first().selectOption({ index: 1 });
     await page.getByRole("button", { name: "Add", exact: true }).click();
-    await expect(page.getByText(`${i + 1} entries`)).toBeVisible();
+    await expect(page.getByText(i === 0 ? "1 entry" : `${i + 1} entries`)).toBeVisible();
   }
 
   await page.getByRole("button", { name: "Draw the pick order" }).click();
@@ -271,4 +271,36 @@ test("the API answers a signed-in user, and refuses somebody who is not", async 
   // Reading a photo is for moderators
   const photo = await page.request.post("/api/v1/stats-photo", { multipart: { image: { name: "x.png", mimeType: "image/png", buffer: Buffer.from("x") } } });
   expect(photo.status()).toBe(403);
+});
+
+test("the language of the site is a setting: Finnish shows Finnish words and dates, and it can be switched back", async ({ page }) => {
+  await signIn(page, ADMIN.username, ADMIN.password);
+  await page.goto("/tournaments");
+  await expect(page.getByRole("link", { name: "Tournaments", exact: true })).toBeVisible();
+  await expect(page.getByText("Mar 14, 2026")).toBeVisible();
+
+  await page.goto("/admin/settings");
+  await page.locator("select[name=language]").selectOption("fi");
+  await page.getByRole("button", { name: "Save" }).click();
+  // The message is in the new language already
+  await expect(page.locator("p[role=status]")).toContainText("Tallennettu");
+
+  await page.goto("/tournaments");
+  await expect(page.getByRole("link", { name: "Turnaukset", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Turnaukset" })).toBeVisible();
+  await expect(page.getByText("14.3.2026")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "fi");
+  await page.goto(`/tournaments/${tournamentId}`);
+  await expect(page.getByRole("heading", { name: "Lopputulokset" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pudotuspelit", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Välierät" })).toBeVisible();
+
+  // Back to English
+  await page.goto("/admin/settings");
+  await page.locator("select[name=language]").selectOption("en");
+  await page.getByRole("button", { name: "Tallenna" }).click();
+  await expect(page.locator("p[role=status]")).toContainText("Saved");
+  await page.goto("/tournaments");
+  await expect(page.getByRole("heading", { name: "Tournaments" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });

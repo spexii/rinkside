@@ -1,12 +1,14 @@
 import { asc, eq } from "drizzle-orm";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { guarded, requestContext } from "@/app/serviceContext";
 import { players, teams, tournamentEntries, tournaments } from "@/db/schema";
+import { titled } from "@/i18n/server";
 import { require } from "@/services/context";
 import { AddEntry, EntryRow, Tools } from "./EntryForms";
 
-export const metadata = { title: "Entries" };
+export const generateMetadata = titled("entries");
 
 export default async function EntriesPage({ params }: PageProps<"/tournaments/[id]/entries">) {
   const id = Number((await params).id);
@@ -29,20 +31,21 @@ export default async function EntriesPage({ params }: PageProps<"/tournaments/[i
   });
   if (!data) notFound();
   const { t, entries, everyone, allTeams } = data;
+  const tr = await getTranslations("entries");
   const taken = new Set(entries.map((e) => e.playerId));
   const teamOptions = allTeams.map((x) => ({ id: x.id, label: `${x.city} ${x.name}` }));
 
   return (
     <main className="flex flex-col gap-6">
       <header>
-        <h1 className="text-3xl font-bold">Entries of {t.name}</h1>
-        <Link href={`/tournaments/${t.id}`} className="text-sm underline-offset-4 hover:underline">Back to the tournament</Link>
+        <h1 className="text-3xl font-bold">{tr("title", { name: t.name })}</h1>
+        <Link href={`/tournaments/${t.id}`} className="text-sm underline-offset-4 hover:underline">{tr("back")}</Link>
       </header>
       {t.closed ? (
-        <p className="opacity-70">The tournament is closed. An admin has to reopen it before the entries can change.</p>
+        <p className="opacity-70">{tr("closed")}</p>
       ) : (
         <>
-          <p className="text-sm opacity-70">{entries.length} entries{t.playerLimit ? ` of ${t.playerLimit}` : ""}.</p>
+          <p className="text-sm opacity-70">{tr("count", { count: entries.length, limit: t.playerLimit ?? "none" })}</p>
           <Tools tournamentId={t.id} />
           <AddEntry
             tournamentId={t.id}
