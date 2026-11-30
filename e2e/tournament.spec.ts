@@ -184,6 +184,25 @@ test("an admin makes a user, who can read but not change anything", async ({ pag
   }
 });
 
+test("an admin writes the about text, and the page shows it above the rules of the settings", async ({ page }) => {
+  await signIn(page, ADMIN.username, ADMIN.password);
+  await page.goto("/about");
+  await expect(page.getByRole("heading", { name: "About and rules" })).toBeVisible();
+  await expect(page.getByText("3 for a win in regulation time")).toBeVisible();
+
+  await page.goto("/admin/settings");
+  await page.getByLabel("Text in English").fill("We play for the cup.\n\nBring your own controller.");
+  await page.getByLabel("Compensation points for a missed tournament").fill("250");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("p[role=status]")).toContainText("Saved");
+
+  await page.goto("/about");
+  await expect(page.getByText("We play for the cup.")).toBeVisible();
+  await expect(page.getByText("Bring your own controller.")).toBeVisible();
+  await expect(page.getByText("gets 250 points for it")).toBeVisible();
+  await signOut(page);
+});
+
 // A 2x2 PNG
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGMwTpsJRAwQCgAf7gTJ/qZDUgAAAABJRU5ErkJggg==", "base64");
 

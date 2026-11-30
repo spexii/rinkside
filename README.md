@@ -47,7 +47,8 @@ Next, following [docs/architecture.md](docs/architecture.md):
 
 - [~] Media: uploads, thumbnails, categories, order, videos and the gallery are done (services, API, a page for moderators). Still to do: crop and rotate in the browser before uploading, profile pictures and team logos, a button on the game row to attach a photo to a game and read it in one step, a check of the Origin header on the form posts of the API, removing the files when a tournament is deleted (the rows go with it, the files stay).
 
-- [~] i18n (next-intl): the interface, the dates and the messages of the actions are in English and Finnish, by a site setting. Still to do: the messages of the services (about 120 `InvalidInput` and `InUse` messages: give them a key and values), the "decided by" texts of the closing page (from the domain), a language of each user, and the info pages.
+- [x] i18n (next-intl): the interface, the dates, the messages of the actions and of the services are in English and Finnish, by a site setting. Still to do: a language of each user and `Accept-Language` for the API.
+- [x] About page: a text for each language written in the settings, above the rules generated from the settings (points of a game, ranking weights and compensation, ranking points by place, team pick draw shares, the formats). Still to do: a configurable rules text per tournament format, and the explanation of how the home games are shared by the actual schedule.
 
 ## Rules and settings to build (decided)
 

@@ -1,4 +1,21 @@
 {
+  "about": {
+    "formatsHeading": "Formats",
+    "formatsText": "A tournament is played in one of these formats.",
+    "gamesHeading": "Games",
+    "gamesText": "A game cannot end in a draw. The default points are {winRegulation} for a win in regulation time, {winOvertime} for a win in overtime or a shootout, {lossOvertime} for a loss in overtime or a shootout and {lossRegulation} for a loss in regulation time. A tournament can set its own points.",
+    "homeAwayHeading": "Home and away",
+    "homeAwayText": "In the regular season everybody plays every opponent the same number of times. The home games are shared as evenly as the schedule allows, so nobody plays much more at home than away.",
+    "lotteryHeading": "Team pick draw",
+    "lotteryText": "The draw for who picks first gives each ranking position this share of the chances, the best first: {shares}.",
+    "place": "Place",
+    "placesHeading": "Ranking points of a tournament",
+    "placesText": "The final places give these points.",
+    "points": "Points",
+    "rankingHeading": "All-time ranking",
+    "rankingText": "The ranking adds up the points of the last official tournaments. The newest counts {weights} of its points, in that order. A player who missed a tournament but was active before gets {compensation} points for it.",
+    "title": "About and rules"
+  },
   "actions": {
     "allPlayed": "All the playoff games are played.",
     "closed": "The tournament is closed.",
@@ -11,6 +28,10 @@
     "waiting": "The games of the last round are not all decided yet."
   },
   "admin": {
+    "aboutEn": "Text in English",
+    "aboutFi": "Text in Finnish",
+    "aboutHeading": "About page",
+    "aboutHelp": "Shown above the rules on the About page. Separate paragraphs with an empty line. When a language has no text, the text of another language is shown.",
     "accountMade": "The account was made.",
     "accounts": "Accounts",
     "banReason": "Ban reason",
@@ -298,6 +319,7 @@
     "whatThereIs": "What there is"
   },
   "nav": {
+    "about": "About",
     "players": "Players",
     "ranking": "Ranking",
     "role_admin": "admin",
@@ -486,6 +508,7 @@
     "title": "Teams"
   },
   "title": {
+    "about": "About and rules",
     "closing": "Playoffs and closing",
     "editPlayer": "Edit player",
     "editTeam": "Edit team",

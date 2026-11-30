@@ -25,6 +25,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           <Link href="/stats" className="underline-offset-4 hover:underline">{t("stats")}</Link>
           <Link href="/trophies" className="underline-offset-4 hover:underline">{t("trophies")}</Link>
           <Link href="/teams" className="underline-offset-4 hover:underline">{t("teams")}</Link>
+          <Link href="/about" className="underline-offset-4 hover:underline">{t("about")}</Link>
           {actor?.role === "admin" && (
             <>
               <Link href="/admin/users" className="underline-offset-4 hover:underline">{t("users")}</Link>

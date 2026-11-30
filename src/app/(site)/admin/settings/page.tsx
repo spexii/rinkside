@@ -26,6 +26,8 @@ export default async function SettingsPage() {
           compensationPoints: settings.compensationPoints,
           lotteryWeights: settings.lotteryWeights.join(", "),
           rankingPoints: points.map((p) => p.points).join(", "),
+          aboutEn: settings.aboutText.en,
+          aboutFi: settings.aboutText.fi,
         }}
       />
     </main>

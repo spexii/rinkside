@@ -81,6 +81,7 @@ export async function saveSettings(_state: FormState, form: FormData): Promise<F
       rankingWeights: list(field(form, "rankingWeights"), e("whatRankingWeights")),
       compensationPoints: Number(field(form, "compensationPoints")),
       lotteryWeights: list(field(form, "lotteryWeights"), e("whatLotteryWeights")),
+      aboutText: { en: field(form, "aboutEn"), fi: field(form, "aboutFi") },
     });
     await saveRankingPoints(context, list(field(form, "rankingPoints"), e("whatRankingPoints")));
   });

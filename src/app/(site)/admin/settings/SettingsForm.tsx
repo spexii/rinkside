@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useActionState } from "react";
 import { LOCALES, NAMES } from "@/i18n/locales";
 import type { FormState } from "@/app/formState";
+import { MAX_ABOUT_LENGTH } from "@/settings/limits";
 import { saveSettings } from "../actions";
 
 const input = "rounded border border-current/30 bg-transparent p-2 text-base";
@@ -17,6 +18,8 @@ export interface SettingsValues {
   compensationPoints: number;
   lotteryWeights: string;
   rankingPoints: string;
+  aboutEn: string;
+  aboutFi: string;
 }
 
 export function SettingsForm({ values }: { values: SettingsValues }) {
@@ -43,6 +46,10 @@ export function SettingsForm({ values }: { values: SettingsValues }) {
       <label className={label}>{t("rankingPoints")}<textarea name="rankingPoints" defaultValue={values.rankingPoints} rows={3} className={input} /></label>
       <h2 className="mt-2 font-semibold">{t("lotteryHeading")}</h2>
       <label className={label}>{t("lotteryWeights")}<textarea name="lotteryWeights" defaultValue={values.lotteryWeights} rows={2} className={input} /></label>
+      <h2 className="mt-2 font-semibold">{t("aboutHeading")}</h2>
+      <p className="text-sm opacity-70">{t("aboutHelp")}</p>
+      <label className={label}>{t("aboutEn")}<textarea name="aboutEn" defaultValue={values.aboutEn} rows={6} maxLength={MAX_ABOUT_LENGTH} className={input} /></label>
+      <label className={label}>{t("aboutFi")}<textarea name="aboutFi" defaultValue={values.aboutFi} rows={6} maxLength={MAX_ABOUT_LENGTH} className={input} /></label>
       {state.message && <p role="status" className="text-sm">{state.message}</p>}
       {state.error && <p role="alert" className="text-sm text-red-600">{state.error}</p>}
       <button disabled={pending} className="rounded bg-foreground p-2 text-background disabled:opacity-60">{useTranslations("common")("save")}</button>

@@ -1,4 +1,21 @@
 {
+  "about": {
+    "formatsHeading": "Pelimuodot",
+    "formatsText": "Turnaus pelataan jossakin näistä muodoista.",
+    "gamesHeading": "Pelit",
+    "gamesText": "Peli ei voi päättyä tasan. Oletuspisteet ovat {winRegulation} voitosta varsinaisella peliajalla, {winOvertime} voitosta jatkoajalla tai ratkaisukilpailussa, {lossOvertime} tappiosta jatkoajalla tai ratkaisukilpailussa ja {lossRegulation} tappiosta varsinaisella peliajalla. Turnaus voi asettaa omat pisteensä.",
+    "homeAwayHeading": "Koti ja vieras",
+    "homeAwayText": "Runkosarjassa jokainen pelaa jokaista vastustajaa vastaan yhtä monta kertaa. Kotipelit jaetaan niin tasan kuin otteluohjelma sallii, joten kenelläkään ei ole selvästi enemmän koti- kuin vieraspelejä.",
+    "lotteryHeading": "Joukkueenvalinnan arvonta",
+    "lotteryText": "Arvonta siitä, kuka valitsee ensin, antaa jokaiselle sijoitukselle tämän osuuden mahdollisuuksista, paras ensin: {shares}.",
+    "place": "Sija",
+    "placesHeading": "Turnauksen sijoituspisteet",
+    "placesText": "Lopulliset sijat antavat nämä pisteet.",
+    "points": "Pisteet",
+    "rankingHeading": "Kaikkien aikojen sijoitus",
+    "rankingText": "Sijoitus laskee yhteen viimeisten virallisten turnausten pisteet. Uusin turnaus lasketaan pistemäärästä {weights}, tässä järjestyksessä. Pelaaja, joka jäi pois turnauksesta mutta oli aiemmin mukana, saa siitä {compensation} pistettä.",
+    "title": "Tietoa ja säännöt"
+  },
   "actions": {
     "allPlayed": "Kaikki pudotuspelit on pelattu.",
     "closed": "Turnaus on päätetty.",
@@ -11,6 +28,10 @@
     "waiting": "Edellisen kierroksen kaikkia pelejä ei ole vielä ratkaistu."
   },
   "admin": {
+    "aboutEn": "Teksti englanniksi",
+    "aboutFi": "Teksti suomeksi",
+    "aboutHeading": "Tietoa-sivu",
+    "aboutHelp": "Näytetään sääntöjen yläpuolella Tietoa-sivulla. Erota kappaleet tyhjällä rivillä. Jos kielellä ei ole tekstiä, näytetään toisen kielen teksti.",
     "accountMade": "Tili luotiin.",
     "accounts": "Tilit",
     "banReason": "Eston syy",
@@ -298,6 +319,7 @@
     "whatThereIs": "Nykyiset"
   },
   "nav": {
+    "about": "Tietoa",
     "players": "Pelaajat",
     "ranking": "Sijoitukset",
     "role_admin": "ylläpitäjä",
@@ -486,6 +508,7 @@
     "title": "Joukkueet"
   },
   "title": {
+    "about": "Tietoa ja säännöt",
     "closing": "Pudotuspelit ja päättäminen",
     "editPlayer": "Muokkaa pelaajaa",
     "editTeam": "Muokkaa joukkuetta",

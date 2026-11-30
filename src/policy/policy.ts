@@ -25,6 +25,7 @@ export const ACTIONS = [
   "stats:view",
   "ranking:view",
   "media:view",
+  "info:view",
   // Moderators run tournaments
   "tournament:create",
   "tournament:edit",
@@ -63,6 +64,7 @@ export const REQUIRED: Readonly<Record<Action, Requirement>> = {
   "stats:view": "read",
   "ranking:view": "read",
   "media:view": "read",
+  "info:view": "read",
   "tournament:create": "moderator",
   "tournament:edit": "moderator",
   "tournament:entries": "moderator",
