@@ -1,7 +1,9 @@
 import { requestContext } from "@/app/serviceContext";
 import { Forbidden } from "@/policy/policy";
 import type { ServiceContext } from "@/services/context";
+import { PhotoReadFailed } from "@/photoReader/anthropic";
 import { InUse, InvalidInput } from "@/services/errors";
+import { NotConfigured } from "@/services/photoReading";
 
 /** The JSON body of every error: `{ "error": { "code", "message" } }`. */
 function problem(status: number, code: string, message: string): Response {
@@ -15,6 +17,8 @@ export function errorResponse(error: unknown): Response {
   }
   if (error instanceof InvalidInput) return problem(400, "invalid_input", error.message);
   if (error instanceof InUse) return problem(409, "in_use", error.message);
+  if (error instanceof NotConfigured) return problem(501, "not_configured", error.message);
+  if (error instanceof PhotoReadFailed) return problem(502, "reader_failed", error.message);
   console.error(error);
   return problem(500, "server_error", "Something went wrong.");
 }

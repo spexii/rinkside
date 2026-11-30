@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useActionState } from "react";
+import { Fragment, useActionState, useRef, useState } from "react";
+import type { PhotoReading, SideReading } from "@/domain/photoReading/reading";
 import type { SideStats } from "@/services/games";
 import type { FormState } from "@/app/formState";
 import { changeGames } from "../../actions";
@@ -29,10 +30,70 @@ const STATS: { key: keyof SideStats; name: string; label: string }[] = [
   { key: "powerPlays", name: "PowerPlays", label: "Power plays" },
 ];
 
-export function GameRow({ tournamentId, game }: { tournamentId: number; game: GameLine }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(changeGames, {});
+/** Writes what the photo showed into the fields of the form, leaving alone whatever could not be read. */
+function fill(form: HTMLFormElement, prefix: "home" | "away", side: SideReading) {
+  const values: [string, number | null][] = [
+    ["Score", side.score],
+    ["Shots", side.shots],
+    ["Hits", side.hits],
+    ["FaceoffsWon", side.faceoffsWon],
+    ["PenaltyMinutes", side.penaltyMinutes],
+    ["PowerPlayGoals", side.powerPlayGoals],
+    ["PowerPlays", side.powerPlays],
+  ];
+  for (const [name, value] of values) {
+    const field = form.elements.namedItem(`${prefix}${name}`);
+    if (field instanceof HTMLInputElement && value !== null) field.value = String(value);
+  }
+}
+
+/** Reads a photo of the stats screen and fills the form of the game for a person to check. Nothing is saved. */
+function PhotoReader({ form }: { form: React.RefObject<HTMLFormElement | null> }) {
+  const file = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+
+  async function read() {
+    const image = file.current?.files?.[0];
+    if (!image || !form.current) return setMessage({ text: "Choose a photo first.", error: true });
+    setBusy(true);
+    setMessage(null);
+    try {
+      const body = new FormData();
+      body.set("image", image);
+      const response = await fetch("/api/v1/stats-photo", { method: "POST", body });
+      const json = await response.json();
+      if (!response.ok) return setMessage({ text: json.error?.message ?? "The reading failed.", error: true });
+      const reading: PhotoReading = json.data;
+      if (!reading.isStatsScreen) return setMessage({ text: "This does not look like a game stats screen.", error: true });
+      fill(form.current, "away", reading.away);
+      fill(form.current, "home", reading.home);
+      form.current.querySelector("details")?.setAttribute("open", "");
+      const teams = [reading.away.team, reading.home.team].filter(Boolean).join(" – ");
+      setMessage({ text: `Read ${teams ? `${teams}, ` : ""}${reading.confidence} confidence. Check the numbers before saving. ${reading.notes}`.trim() });
+    } catch {
+      setMessage({ text: "The reading failed: no answer from the server.", error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <form action={action} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+    <div className="flex w-full flex-wrap items-center gap-2">
+      <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Photo of the stats screen" className="text-sm" />
+      <button type="button" onClick={read} disabled={busy} className="rounded border border-current/40 px-3 py-1 disabled:opacity-60">
+        {busy ? "Reading…" : "Read from a photo"}
+      </button>
+      {message && <p role={message.error ? "alert" : "status"} className={message.error ? "text-red-600" : ""}>{message.text}</p>}
+    </div>
+  );
+}
+
+export function GameRow({ tournamentId, game, canReadPhotos = false }: { tournamentId: number; game: GameLine; canReadPhotos?: boolean }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(changeGames, {});
+  const form = useRef<HTMLFormElement>(null);
+  return (
+    <form ref={form} action={action} className="flex flex-wrap items-center gap-2 py-2 text-sm">
       <input type="hidden" name="id" value={tournamentId} />
       <input type="hidden" name="gameId" value={game.id} />
       <span className="w-40 text-right">{game.home}</span>
@@ -57,6 +118,7 @@ export function GameRow({ tournamentId, game }: { tournamentId: number; game: Ga
           <button name="intent" value="delete" disabled={pending} className="rounded border border-red-600 px-3 py-1 text-red-600 disabled:opacity-60">Delete</button>
         </>
       )}
+      {canReadPhotos && !game.closed && <PhotoReader form={form} />}
       <details className="w-full">
         <summary className="cursor-pointer opacity-70">Stats (optional)</summary>
         <div className="mt-2 grid grid-cols-[auto_6rem_6rem] items-center gap-x-3 gap-y-1">

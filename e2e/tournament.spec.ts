@@ -184,6 +184,15 @@ test("an admin makes a user, who can read but not change anything", async ({ pag
   }
 });
 
+test("a moderator is told when the site has no photo reader", async ({ page }) => {
+  await signIn(page, ADMIN.username, ADMIN.password);
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
+  const response = await page.request.post("/api/v1/stats-photo", { multipart: { image: { name: "x.png", mimeType: "image/png", buffer: png } } });
+  expect(response.status()).toBe(501);
+  await page.goto(`/tournaments/${tournamentId}/games`);
+  await expect(page.getByRole("button", { name: "Read from a photo" })).toHaveCount(0);
+});
+
 test("the API answers a signed-in user, and refuses somebody who is not", async ({ page, request }) => {
   // Without a session
   const refused = await request.get("/api/v1/tournaments");
@@ -205,4 +214,8 @@ test("the API answers a signed-in user, and refuses somebody who is not", async 
   expect((await page.request.get("/api/v1/tournaments/abc")).status()).toBe(404);
   expect((await page.request.get("/api/v1/stats?phase=nope")).status()).toBe(400);
   expect((await page.request.get("/api/v1/players")).status()).toBe(200);
+
+  // Reading a photo is for moderators
+  const photo = await page.request.post("/api/v1/stats-photo", { multipart: { image: { name: "x.png", mimeType: "image/png", buffer: Buffer.from("x") } } });
+  expect(photo.status()).toBe(403);
 });

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { guarded, requestContext } from "@/app/serviceContext";
 import { players, tournamentEntries, tournaments } from "@/db/schema";
+import { getPhotoReader } from "@/photoReader/anthropic";
 import { require } from "@/services/context";
 import { listGames } from "@/services/games";
 import { AddGame, GameRow } from "./GameForms";
@@ -14,6 +15,7 @@ const ROUNDS: Record<number, string> = { 99: "Wild card", 5: "Eighthfinals", 4: 
 export default async function GamesPage({ params }: PageProps<"/tournaments/[id]/games">) {
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id < 1) notFound();
+  const canReadPhotos = getPhotoReader() !== null;
   const data = await guarded(async () => {
     const context = await requestContext();
     require(context, "game:edit");
@@ -52,7 +54,7 @@ export default async function GamesPage({ params }: PageProps<"/tournaments/[id]
               <h2 className="mb-1 text-xl font-semibold">{group.title}</h2>
               <div className="divide-y divide-current/10">
                 {group.games.map((g) => (
-                  <GameRow key={g.id} tournamentId={t.id} game={{ id: g.id, home: g.home.name, away: g.away.name, homeScore: g.homeScore, awayScore: g.awayScore, winType: g.winType, closed: g.closed, playedOn: g.playedOn, homeStats: g.homeStats, awayStats: g.awayStats }} />
+                  <GameRow key={g.id} tournamentId={t.id} canReadPhotos={canReadPhotos} game={{ id: g.id, home: g.home.name, away: g.away.name, homeScore: g.homeScore, awayScore: g.awayScore, winType: g.winType, closed: g.closed, playedOn: g.playedOn, homeStats: g.homeStats, awayStats: g.awayStats }} />
                 ))}
               </div>
             </section>

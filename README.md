@@ -53,6 +53,10 @@ docker compose up -d --build
 
 Health check: `http://localhost:3000/api/v1/health`.
 
+### Reading stats from a photo (optional)
+
+Set `ANTHROPIC_API_KEY` in `.env` and moderators get a "Read from a photo" button on the games page: pick a photo of the end-of-game stats screen and the form is filled for you to check and save. Nothing is saved by the reading, and what cannot be read is left empty. `PHOTO_READER_MODEL` picks the model (default `claude-sonnet-5-5`). Each reading is one paid call to the Anthropic API, only when the button is pressed; without a key the feature is off. The photo is sent to the API and is not stored.
+
 The read API is under `/api/v1` (tournaments, players, teams, stats, trophies, ranking) and is described at `/api/v1/openapi.json`. It uses the session cookie of a signed-in user, so who may read follows the site setting; tokens for other apps and writes through the API are still to come.
 
 The planned design is in [docs/architecture.md](docs/architecture.md), the behaviour to build in [docs/spec](docs/spec/README.md).

@@ -49,6 +49,26 @@ export function openApiDocument(siteName: string) {
         parameters: [{ name: "phase", in: "query", schema: { enum: ["regular", "playoffs"], default: "regular" } }],
       }),
       "/trophies": get("The trophy table", ok("Trophies")),
+      "/stats-photo": {
+        post: {
+          summary: "Read the stats screen of a photo (moderators; only when the site has a reader). Nothing is saved.",
+          requestBody: {
+            required: true,
+            content: {
+              "multipart/form-data": {
+                schema: { type: "object", required: ["image"], properties: { image: { type: "string", format: "binary", description: "JPEG, PNG or WebP, up to 5 MB" } } },
+              },
+            },
+          },
+          responses: {
+            "200": ok("The reading: both sides with team, score, shots, hits, faceoffsWon, penaltyMinutes, powerPlayGoals and powerPlays, null where unreadable; isStatsScreen, confidence and notes"),
+            "400": { $ref: "#/components/responses/Error" },
+            "501": { $ref: "#/components/responses/Error" },
+            "502": { $ref: "#/components/responses/Error" },
+            ...errors,
+          },
+        },
+      },
       "/ranking": get("The all-time ranking", ok("The ranking")),
     },
     components: {
@@ -65,7 +85,7 @@ export function openApiDocument(siteName: string) {
                     type: "object",
                     required: ["code", "message"],
                     properties: {
-                      code: { enum: ["unauthorized", "forbidden", "not_found", "invalid_input", "in_use", "server_error"] },
+                      code: { enum: ["unauthorized", "forbidden", "not_found", "invalid_input", "in_use", "not_configured", "reader_failed", "server_error"] },
                       message: { type: "string" },
                     },
                   },
