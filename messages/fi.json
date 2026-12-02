@@ -62,6 +62,12 @@
     "username": "Käyttäjätunnus",
     "usersTitle": "Käyttäjät"
   },
+  "bracket": {
+    "fillsIn": "Puu täyttyy, kun runkosarja on pelattu ja pudotuspelit on tehty.",
+    "none": "Turnauksella ei ole vielä pudotuspelejä.",
+    "title": "Pudotuspelipuu",
+    "winner": "Voittaja"
+  },
   "closing": {
     "back": "Takaisin turnaukseen",
     "close": "Päätä turnaus",
@@ -517,6 +523,7 @@
   },
   "title": {
     "about": "Tietoa ja säännöt",
+    "bracket": "Pudotuspelipuu",
     "closing": "Pudotuspelit ja päättäminen",
     "editPlayer": "Muokkaa pelaajaa",
     "editTeam": "Muokkaa joukkuetta",
@@ -609,6 +616,7 @@
     "formatSingle": "Yksi lohko",
     "gamesPlayed": "{played}/{total} peliä pelattu",
     "inProgress": "Käynnissä",
+    "linkBracket": "Pudotuspelipuu",
     "linkClose": "Pudotuspelit ja päättäminen",
     "linkEdit": "Muokkaa",
     "linkEntries": "Osallistujat",

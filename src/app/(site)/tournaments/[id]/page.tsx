@@ -29,6 +29,7 @@ export default async function TournamentPage({ params }: PageProps<"/tournaments
   });
   if (!view) notFound();
   const { tournament: t } = view;
+  const hasBracket = t.format !== "manual" || view.playoffRounds.length > 0;
   const [tr, rounds, date] = await Promise.all([getTranslations("tournaments"), getTranslations("rounds"), getDateFormatter()]);
   const suffix = (winType: number) => (winType === 2 ? ` ${tr("suffixOT")}` : winType === 3 ? ` ${tr("suffixSO")}` : winType === 4 ? ` (${tr("suffixWalkover")})` : "");
 
@@ -40,8 +41,9 @@ export default async function TournamentPage({ params }: PageProps<"/tournaments
           {date(t.startDate)}{t.endDate && t.endDate !== t.startDate ? ` – ${date(t.endDate)}` : ""} · {t.place} · {t.game} · {t.console}
           {t.official ? "" : ` · ${tr("unofficial")}`}{t.closed ? ` · ${tr("closedShort")}` : ""}
         </p>
-        {(canEdit || canManageMedia) && (
+        {(canEdit || canManageMedia || hasBracket) && (
           <p className="flex gap-4 text-sm">
+            {hasBracket && <Link href={`/tournaments/${t.id}/bracket`} className="underline-offset-4 hover:underline">{tr("linkBracket")}</Link>}
             {canManageMedia && <Link href={`/tournaments/${t.id}/media`} className="underline-offset-4 hover:underline">{tr("linkMedia")}</Link>}
             {canEdit && (
               <>

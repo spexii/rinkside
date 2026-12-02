@@ -49,6 +49,7 @@ Next, following [docs/architecture.md](docs/architecture.md):
 
 - [x] i18n (next-intl): the interface, the dates, the messages of the actions and of the services are in English and Finnish, by a site setting. Still to do: a language of each user and `Accept-Language` for the API.
 - [x] About page: a text for each language written in the settings, above the rules generated from the settings (points of a game, ranking weights and compensation, ranking points by place, team pick draw shares, the formats). Still to do: a configurable rules text per tournament format, and the explanation of how the home games are shared by the actual schedule.
+- [x] Playoff bracket view (`/tournaments/{id}/bracket`): the rounds as columns, a division on each side and the final in the middle, drawn from the format before any game exists (with the places as labels) and filled in from the games. A pure function in `domain/playoffs/bracket.ts`, ported from the PHP app with its tests. Still to do: the middle phase of the bracket (a middle-phase format shows the playoff part only), links to the games, a bracket in the API.
 
 ## Rules and settings to build (decided)
 

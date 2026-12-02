@@ -62,6 +62,12 @@
     "username": "Username",
     "usersTitle": "Users"
   },
+  "bracket": {
+    "fillsIn": "The bracket fills in when the regular season has been played and the playoffs are made.",
+    "none": "The tournament has no playoffs yet.",
+    "title": "Playoff bracket",
+    "winner": "Winner"
+  },
   "closing": {
     "back": "Back to the tournament",
     "close": "Close the tournament",
@@ -517,6 +523,7 @@
   },
   "title": {
     "about": "About and rules",
+    "bracket": "Playoff bracket",
     "closing": "Playoffs and closing",
     "editPlayer": "Edit player",
     "editTeam": "Edit team",
@@ -609,6 +616,7 @@
     "formatSingle": "One division",
     "gamesPlayed": "{played}/{total} games played",
     "inProgress": "In progress",
+    "linkBracket": "Bracket",
     "linkClose": "Playoffs and closing",
     "linkEdit": "Edit",
     "linkEntries": "Entries",

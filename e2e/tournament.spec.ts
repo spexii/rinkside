@@ -145,6 +145,12 @@ test("the games are played, the playoffs are made and the tournament is closed",
   await page.goto(`/tournaments/${tournamentId}`);
   await expect(page.getByRole("heading", { name: "Final standings" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Semifinals" })).toBeVisible();
+  // The bracket page draws the rounds with the entries and the final
+  await page.getByRole("link", { name: "Bracket" }).click();
+  await expect(page.getByRole("heading", { name: "Playoff bracket" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Semifinals" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Final", exact: true })).toBeVisible();
+  await expect(page.getByText("Alice A.").first()).toBeVisible();
   await page.goto("/trophies");
   await expect(page.getByText("Opening Cup").first()).toBeVisible();
   await page.goto("/ranking");
