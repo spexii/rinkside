@@ -79,3 +79,23 @@ export const verifications = pgTable(
   },
   (t) => [index("verifications_identifier_idx").on(t.identifier)],
 );
+
+/** A token for another app to act as a user through the API. Only the hash is kept: the token is shown once. */
+export const apiTokens = pgTable(
+  "api_tokens",
+  {
+    id: text().primaryKey(),
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** What the token is for, written by its owner. */
+    name: text().notNull(),
+    /** The start of the token, to tell tokens apart in the list. */
+    prefix: text().notNull(),
+    /** SHA-256 of the token, in hex. */
+    hash: text().notNull().unique(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index("api_tokens_user_idx").on(t.userId)],
+);

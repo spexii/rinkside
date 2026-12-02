@@ -35,6 +35,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           <span className="ml-auto">
             {actor ? (
               <form action={signOut} className="flex items-center gap-3">
+                <Link href="/tokens" className="underline-offset-4 hover:underline">{t("tokens")}</Link>
                 <span className="opacity-70">{t(`role_${actor.role}`)}</span>
                 <button className="underline">{t("signOut")}</button>
               </form>

@@ -203,6 +203,40 @@ test("an admin writes the about text, and the page shows it above the rules of t
   await signOut(page);
 });
 
+test("a token lets another app use the API as its user, and only as long as it exists", async ({ page, request }) => {
+  await signIn(page, ADMIN.username, ADMIN.password);
+  await page.goto("/tokens");
+  await page.getByLabel("What it is for").fill("Score keeper");
+  await page.getByRole("button", { name: "Make the token" }).click();
+  const token = (await page.getByTestId("new-token").textContent())!.trim();
+  expect(token).toMatch(/^rk_/);
+  await expect(page.getByText("Score keeper")).toBeVisible();
+  const auth = { Authorization: `Bearer ${token}` };
+
+  // No cookies here: the token alone is who the request is
+  const list = await request.get("/api/v1/tournaments", { headers: auth });
+  expect(list.status()).toBe(200);
+  const tournament = (await list.json()).data[0];
+  const games = (await (await request.get(`/api/v1/tournaments/${tournament.id}/games`, { headers: auth })).json()).data;
+  expect(games.length).toBeGreaterThan(0);
+
+  // The admin may write, so the body and the state of the tournament are what is checked
+  const bad = await request.post(`/api/v1/tournaments/${tournament.id}/games`, { headers: auth, data: { gameType: "nope", homePlayerId: 1, awayPlayerId: 2 } });
+  expect(bad.status()).toBe(400);
+  expect((await bad.json()).error.key).toBe("fieldChoice");
+  const closed = await request.put(`/api/v1/games/${games[0].id}`, { headers: auth, data: { homeScore: 2, awayScore: 1, winType: "regulation", closed: true } });
+  expect(closed.status()).toBe(409);
+
+  // A wrong token is nobody, even where the session of the page would work
+  expect((await request.get("/api/v1/tournaments", { headers: { Authorization: `Bearer ${token}x` } })).status()).toBe(401);
+
+  // Revoking stops it at once
+  await page.getByRole("button", { name: "Revoke Score keeper" }).click();
+  await expect(page.getByText("You have no tokens.")).toBeVisible();
+  expect((await request.get("/api/v1/tournaments", { headers: auth })).status()).toBe(401);
+  await signOut(page);
+});
+
 // A 2x2 PNG
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGMwTpsJRAwQCgAf7gTJ/qZDUgAAAABJRU5ErkJggg==", "base64");
 

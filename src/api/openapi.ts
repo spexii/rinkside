@@ -33,7 +33,8 @@ export function openApiDocument(siteName: string) {
       title: `${siteName} API`,
       version: "1",
       description:
-        "Read access to tournaments, players, teams, stats and the ranking. Sign in on the site first: the session cookie is used. " +
+        "Tournaments, players, teams, stats and the ranking, and the games of a tournament. Another app sends an API token (made on the " +
+        "site, at /tokens) as `Authorization: Bearer <token>` and acts as the user of the token; a browser uses the session cookie. " +
         "Who may read depends on the site setting `readAccess`. Every success is `{ data }`, every failure `{ error: { code, message } }`.",
     },
     servers: [{ url: "/api/v1" }],
@@ -41,7 +42,64 @@ export function openApiDocument(siteName: string) {
       "/health": { get: { summary: "The app is running", security: [], responses: { "200": { description: "ok" } } } },
       "/tournaments": get("All tournaments", ok("Tournaments", true)),
       "/tournaments/{id}": byId("One tournament with its entries, table, games and playoffs", ok("The tournament")),
-      "/tournaments/{id}/games": byId("The games of a tournament", ok("Games", true)),
+      "/tournaments/{id}/games": {
+        get: { summary: "The games of a tournament", parameters: [id], responses: { "200": ok("Games", true), "404": { $ref: "#/components/responses/Error" }, ...errors } },
+        post: {
+          summary: "Add a game to an open tournament (moderators): a playoff game, or a regular season game of a manual tournament. Save its result afterwards.",
+          parameters: [id],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["gameType", "homePlayerId", "awayPlayerId"],
+                  properties: {
+                    gameType: { enum: ["regular", "final", "bronze", "semifinal", "quarterfinal", "eighthfinal", "wildcard"] },
+                    homePlayerId: { type: "integer" },
+                    awayPlayerId: { type: "integer" },
+                    division: { type: "integer", description: "For a regular season game" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "201": ok("The id of the new game"), "400": { $ref: "#/components/responses/Error" }, ...errors },
+        },
+      },
+      "/games/{id}": {
+        put: {
+          summary: "Save the result of a game of an open tournament (moderators). `closed: false` saves it as still to be played.",
+          parameters: [id],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["homeScore", "awayScore", "winType", "closed"],
+                  properties: {
+                    homeScore: { type: "integer", minimum: 0, maximum: 99 },
+                    awayScore: { type: "integer", minimum: 0, maximum: 99 },
+                    winType: { enum: ["regulation", "overtime", "shootout", "walkover"] },
+                    closed: { type: "boolean" },
+                    voided: { type: "boolean" },
+                    playedOn: { type: ["string", "null"], description: "YYYY-MM-DD" },
+                    additionalInfo: { type: ["string", "null"] },
+                    home: { $ref: "#/components/schemas/SideStats" },
+                    away: { $ref: "#/components/schemas/SideStats" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": ok("The id of the game"), "400": { $ref: "#/components/responses/Error" }, "404": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" }, ...errors },
+        },
+        delete: { summary: "Delete a game that is not closed (moderators)", parameters: [id], responses: { "200": ok("Deleted"), "404": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" }, ...errors } },
+      },
+      "/games/{id}/reopen": {
+        post: { summary: "Open a closed game again so its result can be changed (moderators)", parameters: [id], responses: { "200": ok("The id of the game"), "404": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" }, ...errors } },
+      },
       "/players": get("All players", ok("Players", true)),
       "/players/{id}": byId("One player with the results and records", ok("The player")),
       "/teams": get("All teams", ok("Teams", true)),
@@ -126,7 +184,25 @@ export function openApiDocument(siteName: string) {
       },
       "/ranking": get("The all-time ranking", ok("The ranking")),
     },
+    security: [{ bearer: [] }, { cookie: [] }],
     components: {
+      securitySchemes: {
+        bearer: { type: "http", scheme: "bearer", description: "An API token made at /tokens" },
+        cookie: { type: "apiKey", in: "cookie", name: "better-auth.session_token", description: "The session of a signed in browser" },
+      },
+      schemas: {
+        SideStats: {
+          type: "object",
+          properties: {
+            shots: { type: "integer" },
+            hits: { type: "integer" },
+            faceoffsWon: { type: "integer" },
+            penaltyMinutes: { type: "integer" },
+            powerPlayGoals: { type: "integer" },
+            powerPlays: { type: "integer" },
+          },
+        },
+      },
       responses: {
         Error: {
           description: "An error",

@@ -15,6 +15,13 @@
       "when": 1795893839377,
       "tag": "0001_auth_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796216118729,
+      "tag": "0002_api_tokens",
+      "breakpoints": true
     }
   ]
 }

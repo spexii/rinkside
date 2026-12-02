@@ -43,7 +43,7 @@ Next, following [docs/architecture.md](docs/architecture.md):
 - [ ] Standings and ranking must not crash on a closed draw: old data can have one (an import found it), and the
   domain throws on a draw. Saving a game rejects draws now; decide how bad data that is already there is shown.
 - [x] Auth (Better Auth), the setup page, the first screens.
-- [~] `/api/v1`: the read side and the OpenAPI document are done (session cookie). Still to do: API tokens for other apps, the write side, typed response schemas in the OpenAPI document.
+- [~] `/api/v1`: the read side, the OpenAPI document, API tokens (made by any signed in user at `/tokens`, sent as `Authorization: Bearer rk_...`, acting as the user with their current role; only a hash is stored) and the writes of games (add, save the result, reopen, delete) and media are done. Still to do: writes of tournaments, players and entries, typed response schemas in the OpenAPI document.
 
 - [~] Media: uploads, thumbnails, categories, order, videos and the gallery are done (services, API, a page for moderators). Still to do: crop and rotate in the browser before uploading, profile pictures and team logos, a button on the game row to attach a photo to a game and read it in one step, a check of the Origin header on the form posts of the API, removing the files when a tournament is deleted (the rows go with it, the files stay).
 
