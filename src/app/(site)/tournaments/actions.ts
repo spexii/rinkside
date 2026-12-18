@@ -167,7 +167,8 @@ export async function runClosing(_state: FormState, form: FormData): Promise<For
         : result.status === "open" ? t("open")
         : t("allPlayed");
     } else if (intent === "close") {
-      await closeTournament(context, id);
+      const winner = number(form, "bronzeWinner");
+      await closeTournament(context, id, { bronzeWinner: winner ?? undefined, note: field(form, "note") });
       done = t("closed");
     } else if (intent === "reopen") {
       await reopenTournament(context, id);

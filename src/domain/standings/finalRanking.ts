@@ -1,6 +1,7 @@
 import { decidingCriterion, orderAcrossGroups, type CrossGroupCriterion, type CrossGroupRow, type EntryId } from "../tiebreak/crossGroupOrder";
 import type { PlayoffSeries } from "../playoffs/series";
 import type { TableRow } from "./divisionTable";
+import type { UnplayedHow } from "./unplayedMedal";
 
 export type { PlayoffSeries };
 
@@ -28,6 +29,11 @@ export interface FinalRankingOptions {
   middleGroups?: MiddleGroups;
   /** The place of the entry when entering the tournament, 1 is the best. */
   seeds?: ReadonlyMap<EntryId, number>;
+  /**
+   * The order of the two semifinal losers when there is no bronze game to decide it: the one first is placed 3rd.
+   * Ignored when the bronze game has been played.
+   */
+  unplayedBronze?: { order: readonly [EntryId, EntryId]; how: UnplayedHow };
 }
 
 /** What decided the rank of an entry, for the interface to write in the language of the user. */
@@ -36,6 +42,8 @@ export type RankBasis =
   | { type: "final-loser" }
   | { type: "bronze-winner" }
   | { type: "bronze-loser" }
+  /** The bronze game was not played: places 3 and 4 were decided another way. */
+  | { type: "bronze-unplayed"; how: UnplayedHow }
   | { type: "middle-group"; group: "upper" | "lower"; place: number; points: number }
   | {
       type: "division-place";
@@ -132,8 +140,14 @@ export function finalRanking(
     place(winnerOf(playoffs.bronze), 3, { type: "bronze-winner" });
     place(loserOf(playoffs.bronze), 4, { type: "bronze-loser" });
   } else {
-    pendingMedalGames.bronze = playoffs.semifinals.map(loserOf);
-    pendingMedalGames.bronze.forEach((id) => placed.add(id));
+    const losers = playoffs.semifinals.map(loserOf);
+    const chosen = options.unplayedBronze;
+    if (chosen && chosen.order.length === 2 && losers.every((id) => chosen.order.includes(id))) {
+      chosen.order.forEach((id, index) => place(id, 3 + index, { type: "bronze-unplayed", how: chosen.how }));
+    } else {
+      pendingMedalGames.bronze = losers;
+      losers.forEach((id) => placed.add(id));
+    }
   }
 
   ranking.sort((a, b) => a.rank - b.rank);

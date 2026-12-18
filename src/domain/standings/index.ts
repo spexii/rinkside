@@ -11,3 +11,5 @@ export type {
   RankBasis,
   RankedEntry,
 } from "./finalRanking";
+export { suggestOrder } from "./unplayedMedal";
+export type { OrderSuggestion, UnplayedHow } from "./unplayedMedal";

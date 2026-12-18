@@ -108,6 +108,21 @@ describe("finalRanking", () => {
     expect(result.ranking[2].rank).toBe(5);
   });
 
+  it("places the losers of the semifinals by the decision when there is no bronze game", () => {
+    const how = { type: "chosen" as const };
+    const result = ready(finalRanking(divisions, { semifinals: playoffs.semifinals, final: playoffs.final }, { unplayedBronze: { order: [2, 6], how } }));
+
+    expect(result.pendingMedalGames).toEqual({ final: [], bronze: [] });
+    expect(result.ranking.slice(0, 4).map((r) => [r.rank, r.id])).toEqual([[1, 1], [2, 5], [3, 2], [4, 6]]);
+    expect(result.ranking[2].basis).toEqual({ type: "bronze-unplayed", how });
+    expect(result.ranking[4].rank).toBe(5);
+  });
+
+  it("ignores a decision that is not about the losers of the semifinals", () => {
+    const result = ready(finalRanking(divisions, { semifinals: playoffs.semifinals, final: playoffs.final }, { unplayedBronze: { order: [3, 4], how: { type: "chosen" } } }));
+    expect(result.pendingMedalGames.bronze).toEqual([6, 2]);
+  });
+
   it("has nothing pending when both medal games are played", () => {
     expect(ready(finalRanking(divisions, playoffs)).pendingMedalGames).toEqual({ final: [], bronze: [] });
   });

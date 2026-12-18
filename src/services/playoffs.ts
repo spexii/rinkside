@@ -12,8 +12,8 @@ import {
 import { getFormat } from "@/domain/formats";
 import { GameType, decideSeries, planNextPlayoffRound, type BestOf, type PlayoffGame } from "@/domain/playoffs";
 import { awardRankingPoints, compensationCandidates, trophiesOf, type PastTournament } from "@/domain/ranking";
-import { WinType } from "@/domain/scoring/points";
-import { finalRanking, type RankBasis } from "@/domain/standings";
+import { WinType, gamePoints } from "@/domain/scoring/points";
+import { finalRanking, suggestOrder, type RankBasis, type UnplayedHow } from "@/domain/standings";
 import { require, type ServiceContext } from "./context";
 import { InUse, InvalidInput, rawMessage } from "./errors";
 import { rankingConfig, seedsFor } from "./rankings";
@@ -133,12 +133,53 @@ export interface ClosingRow {
   basis: RankBasis | null;
 }
 
+/** The decision about the places 3 and 4 when the bronze game is not played. */
+export interface BronzeChoice {
+  candidates: { playerId: number; name: string }[];
+  /** The player the rules put 3rd, null when nothing separates the two. */
+  suggested: number | null;
+  /** How the suggestion was found, null when there is none. */
+  how: UnplayedHow | null;
+}
+
 export interface ClosingProposal {
+  /** Set when the bronze game is not played: the closing page shows the choice. */
+  bronzeChoice: BronzeChoice | null;
   rows: ClosingRow[];
   gold: number | null;
   silver: number | null;
   bronze: number | null;
   topScorers: number[];
+}
+
+/** What the person closing the tournament decided. */
+export interface ClosingDecision {
+  /** The player who gets 3rd place when the bronze game is not played. Without it the suggestion is used. */
+  bronzeWinner?: number;
+  /** The reason of a choice that differs from the suggestion. */
+  note?: string;
+}
+
+const MAX_NOTE = 150;
+
+function describeUnplayed(how: UnplayedHow): string {
+  const start = "Bronze game not played";
+  switch (how.type) {
+    case "mutual-games":
+      return how.games === 1
+        ? `${start}: decided by the game between them, ${how.score.winner}-${how.score.loser}`
+        : `${start}: decided by their ${how.games} games, ${how.score.winner}-${how.score.loser} in points`;
+    case "mutual-criterion":
+      return `${start}: their games were even on points, decided by ${how.criterion === "goalDiff" ? "goal difference" : "goals scored"} in them`;
+    case "season": {
+      const by = { points: "points", goalDiff: "goal difference", goalsFor: "goals scored", seed: "the seed" }[how.criterion];
+      return `${start}: they did not meet or were even, decided by ${by} in the regular season`;
+    }
+    case "chosen":
+      return how.note ? `${start}: chosen by a moderator. ${how.note}` : `${start}: chosen by a moderator`;
+    case "undecided":
+      return `${start}: not decided yet`;
+  }
 }
 
 function describe(basis: RankBasis): string {
@@ -149,6 +190,7 @@ function describe(basis: RankBasis): string {
     case "bronze-loser": return "Lost the bronze game";
     case "middle-group": return `Middle group (${basis.group}), place ${basis.place}`;
     case "division-place": return `Place ${basis.place} in the division`;
+    case "bronze-unplayed": return describeUnplayed(basis.how);
     case "disqualified": return "Disqualified";
   }
 }
@@ -162,7 +204,7 @@ export function defaultPointsByPlace(place: number): number {
  * What closing the tournament would save: the final places, the ranking points (and compensation points for the
  * players who missed it), the medals and the top scorers. Throws `InvalidInput` with the reason when it is not ready.
  */
-export async function previewClosing(context: ServiceContext, tournamentId: number): Promise<ClosingProposal> {
+export async function previewClosing(context: ServiceContext, tournamentId: number, decision: ClosingDecision = {}, mustDecide = false): Promise<ClosingProposal> {
   require(context, "tournament:close");
   const { db } = context;
   const view = await loadView(context, tournamentId);
@@ -178,11 +220,68 @@ export async function previewClosing(context: ServiceContext, tournamentId: numb
   const semifinals = seriesOf(GameType.Semifinal);
   const final = seriesOf(GameType.Final)[0];
   const bronze = seriesOf(GameType.BronzeGame)[0];
-  const ranking = finalRanking(
-    view.divisions.map((d) => ({ division: d.division, rows: d.rows })),
-    { semifinals, final, bronze },
-    { seeds: await seedsFor(db, tournamentId, t.startDate) },
-  );
+  const seeds = await seedsFor(db, tournamentId, t.startDate);
+  const standings = view.divisions.map((d) => ({ division: d.division, rows: d.rows }));
+  const playoffs = { semifinals, final, bronze };
+
+  const regular = await db
+    .select()
+    .from(games)
+    .where(and(eq(games.tournamentId, tournamentId), eq(games.gameType, GameType.RegularSeason), eq(games.closed, true), eq(games.voided, false)));
+  const system = {
+    winRegulation: t.pointsWinRegulation,
+    winOvertime: t.pointsWinOvertime,
+    lossOvertime: t.pointsLossOvertime,
+    lossRegulation: t.pointsLossRegulation,
+  };
+
+  let ranking = finalRanking(standings, playoffs, { seeds });
+  let bronzeChoice: BronzeChoice | null = null;
+  if (ranking.status === "ready" && ranking.pendingMedalGames.final.length === 0 && ranking.pendingMedalGames.bronze.length > 0 && bestOf[GameType.BronzeGame] === null) {
+    // No bronze game is played: the two losers of the semifinals get 3rd and 4th by the rules or by a decision
+    const names = new Map(view.entries.map((e) => [e.playerId, e.name]));
+    const [first, second] = ranking.pendingMedalGames.bronze;
+    const rows = view.divisions.flatMap((d) => d.rows);
+    const suggestion = suggestOrder(
+      rows.find((r) => r.id === first)!,
+      rows.find((r) => r.id === second)!,
+      regular
+        .filter((g) => g.winType !== WinType.Walkover && [g.homePlayerId, g.awayPlayerId].every((id) => id === first || id === second))
+        .map((g) => {
+          const points = gamePoints(g.homeScore, g.awayScore, g.winType as WinType, system);
+          return { home: g.homePlayerId, away: g.awayPlayerId, homeScore: g.homeScore, awayScore: g.awayScore, homePoints: points.home, awayPoints: points.away };
+        }),
+      seeds,
+    );
+    bronzeChoice = {
+      candidates: [first, second].map((playerId) => ({ playerId, name: names.get(playerId) ?? "?" })),
+      suggested: suggestion?.winner ?? null,
+      how: suggestion?.how ?? null,
+    };
+
+    const note = decision.note?.trim().slice(0, MAX_NOTE) || undefined;
+    if (decision.bronzeWinner !== undefined && decision.bronzeWinner !== first && decision.bronzeWinner !== second) {
+      throw new InvalidInput("bronzeCandidate");
+    }
+    let winner: number;
+    let how: UnplayedHow;
+    if (decision.bronzeWinner !== undefined && decision.bronzeWinner !== suggestion?.winner) {
+      winner = decision.bronzeWinner;
+      how = { type: "chosen", note };
+    } else if (suggestion) {
+      winner = suggestion.winner;
+      how = suggestion.how;
+    } else if (decision.bronzeWinner !== undefined) {
+      winner = decision.bronzeWinner;
+      how = { type: "chosen", note };
+    } else {
+      if (mustDecide) throw new InvalidInput("bronzeChoose");
+      winner = first;
+      how = { type: "undecided" };
+    }
+    ranking = finalRanking(standings, playoffs, { seeds, unplayedBronze: { order: [winner, winner === first ? second : first], how } });
+  }
+
   if (ranking.status === "not-ready") {
     throw new InvalidInput(ranking.reason === "semifinals-missing" ? "semisMissing" : "semisPending");
   }
@@ -248,21 +347,17 @@ export async function previewClosing(context: ServiceContext, tournamentId: numb
     }
   }
 
-  const regular = await db
-    .select()
-    .from(games)
-    .where(and(eq(games.tournamentId, tournamentId), eq(games.gameType, GameType.RegularSeason), eq(games.closed, true), eq(games.voided, false)));
   const counted = regular
     .filter((g) => g.winType !== WinType.Walkover)
     .map((g) => ({ home: g.homePlayerId, away: g.awayPlayerId, homeScore: g.homeScore, awayScore: g.awayScore }));
   const trophies = trophiesOf(places, counted);
 
-  return { rows, gold: trophies.gold, silver: trophies.silver, bronze: trophies.bronze, topScorers: trophies.mostGoals };
+  return { bronzeChoice, rows, gold: trophies.gold, silver: trophies.silver, bronze: trophies.bronze, topScorers: trophies.mostGoals };
 }
 
 /** Closes the tournament: saves the results, the medals and the top scorers (see `previewClosing`) and freezes it. */
-export async function closeTournament(context: ServiceContext, tournamentId: number): Promise<ClosingProposal> {
-  const proposal = await previewClosing(context, tournamentId);
+export async function closeTournament(context: ServiceContext, tournamentId: number, decision: ClosingDecision = {}): Promise<ClosingProposal> {
+  const proposal = await previewClosing(context, tournamentId, decision, true);
   await context.db.transaction(async (tx) => {
     const [t] = await tx.select().from(tournaments).where(eq(tournaments.id, tournamentId)).for("update");
     if (!t || t.closed) throw new InUse("alreadyClosed");

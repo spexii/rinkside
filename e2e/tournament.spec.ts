@@ -96,9 +96,9 @@ test("a moderator makes a tournament, adds the entries and makes the schedule", 
   await page.getByLabel("Start date").fill("2026-03-14");
   await page.locator('select[name="format"]').selectOption("single_division");
   await page.getByLabel("Advancing from each division").fill("4");
-  await page.getByLabel("Semifinals").fill("1");
-  await page.getByLabel("Bronze game").fill("1");
-  await page.getByLabel("Final", { exact: true }).fill("1");
+  await page.locator('select[name="semifinals"]').selectOption("1");
+  await page.locator('select[name="bronzeGame"]').selectOption("1");
+  await page.locator('select[name="final"]').selectOption("1");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("heading", { name: "Opening Cup" })).toBeVisible();
   tournamentId = new URL(page.url()).pathname.split("/").pop()!;
@@ -373,4 +373,24 @@ test("the language of the site is a setting: Finnish shows Finnish words and dat
   await page.goto("/tournaments");
   await expect(page.getByRole("heading", { name: "Tournaments" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test("a round can be left as not played: the bronze game of a tournament", async ({ page }) => {
+  await signIn(page, ADMIN.username, ADMIN.password);
+  await page.goto("/tournaments/new");
+  await page.getByLabel("Name", { exact: true }).fill("No Bronze Cup");
+  await page.getByLabel("Place").fill("The garage");
+  await page.getByLabel("Game", { exact: true }).fill("NHL 26");
+  await page.getByLabel("Start date").fill("2026-04-18");
+  await page.locator('select[name="semifinals"]').selectOption("1");
+  await page.locator('select[name="final"]').selectOption("1");
+  // The bronze game stays on its first option
+  await expect(page.locator('select[name="bronzeGame"]')).toHaveValue("");
+  await expect(page.locator('select[name="bronzeGame"]').locator("option").first()).toHaveText("Not played");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { name: "No Bronze Cup" })).toBeVisible();
+
+  await page.goto(`${new URL(page.url()).pathname}/edit`);
+  await expect(page.locator('select[name="bronzeGame"]')).toHaveValue("");
+  await expect(page.locator('select[name="semifinals"]')).toHaveValue("1");
 });

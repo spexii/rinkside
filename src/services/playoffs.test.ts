@@ -119,13 +119,44 @@ describe.skipIf(!adminUrl)("playoffs and closing a tournament", () => {
     await closeTournament(mod(), id);
   });
 
-  it("needs a bronze game to be played", async () => {
-    const id = await start(ids.slice(0, 4), { bestOf: { semifinals: 1, final: 1 } });
+  it("needs a bronze game to be played when it has a series length", async () => {
+    const id = await start(ids.slice(0, 4));
     await playAll(id, GameType.RegularSeason);
     await planPlayoffs(mod(), id);
     await playAll(id, GameType.Semifinal);
     await planPlayoffs(mod(), id);
     await playAll(id, GameType.Final);
     await expect(previewClosing(mod(), id)).rejects.toThrow("bronze");
+  });
+
+  it("closes without a bronze game: the games between the losers decide, a moderator may choose another", async () => {
+    const id = await start(ids.slice(0, 4), { bestOf: { semifinals: 1, final: 1 } });
+    await playAll(id, GameType.RegularSeason);
+    await planPlayoffs(mod(), id);
+    await playAll(id, GameType.Semifinal);
+    await planPlayoffs(mod(), id);
+    await playAll(id, GameType.Final);
+
+    const proposal = await previewClosing(mod(), id);
+    const choice = proposal.bronzeChoice!;
+    expect(choice.candidates).toHaveLength(2);
+    expect(choice.suggested).not.toBeNull();
+    expect(choice.how).toMatchObject({ type: "mutual-games", games: 1 });
+    expect(proposal.rows.slice(0, 4).map((r) => r.rank)).toEqual([1, 2, 3, 4]);
+    expect(proposal.rows[2].playerId).toBe(choice.suggested);
+    expect(proposal.rows[2].info).toContain("Bronze game not played: decided by the game between them");
+    expect(proposal.bronze).toBe(choice.suggested);
+
+    // Somebody who is not one of the two cannot be chosen
+    const outsider = proposal.rows[0].playerId;
+    await expect(previewClosing(mod(), id, { bronzeWinner: outsider })).rejects.toThrow("losers of the semifinals");
+
+    // The other one by choice, with the reason saved
+    const other = choice.candidates.find((c) => c.playerId !== choice.suggested)!.playerId;
+    await closeTournament(mod(), id, { bronzeWinner: other, note: "The suggested player had left" });
+    const saved = await testDb.db.select().from(tournamentResults).where(eq(tournamentResults.tournamentId, id));
+    expect(saved.find((r) => r.rank === 3)).toMatchObject({ playerId: other });
+    expect(saved.find((r) => r.rank === 3)!.info).toBe("Bronze game not played: chosen by a moderator. The suggested player had left");
+    expect(saved.find((r) => r.rank === 4)!.info).toContain("chosen by a moderator");
   });
 });

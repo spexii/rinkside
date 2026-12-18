@@ -9,6 +9,7 @@ import { titled } from "@/i18n/server";
 import { can } from "@/policy/policy";
 import { require } from "@/services/context";
 import { InvalidInput } from "@/services/errors";
+import type { UnplayedHow } from "@/domain/standings";
 import type { ClosingRow } from "@/services/playoffs";
 import { previewClosing, type ClosingProposal } from "@/services/playoffs";
 import { ClosingForm } from "./ClosingForm";
@@ -39,8 +40,24 @@ export default async function ClosePage({ params }: PageProps<"/tournaments/[id]
   const { t, proposal, problem, canReopen } = data;
   const tr = await getTranslations("closing");
   const errors = await getTranslations("errors");
+  const unplayedText = (how: UnplayedHow) => {
+    switch (how.type) {
+      case "mutual-games":
+        return how.games === 1
+          ? errors("basisUnplayedMutualOne", { ...how.score })
+          : errors("basisUnplayedMutualMany", { games: how.games, ...how.score });
+      case "mutual-criterion": return errors(how.criterion === "goalDiff" ? "basisUnplayedGoalDiff" : "basisUnplayedGoalsFor");
+      case "season":
+        return errors(
+          { points: "basisUnplayedPoints", goalDiff: "basisUnplayedSeasonGoalDiff", goalsFor: "basisUnplayedSeasonGoalsFor", seed: "basisUnplayedSeed" }[how.criterion] as "basisUnplayedPoints",
+        );
+      case "chosen": return errors("basisUnplayedChosen");
+      case "undecided": return errors("basisUnplayedUndecided");
+    }
+  };
   const basisText = ({ basis }: ClosingRow) => {
     switch (basis?.type) {
+      case "bronze-unplayed": return unplayedText(basis.how);
       case "final-winner": return errors("basisFinalWinner");
       case "final-loser": return errors("basisFinalLoser");
       case "bronze-winner": return errors("basisBronzeWinner");
@@ -58,7 +75,21 @@ export default async function ClosePage({ params }: PageProps<"/tournaments/[id]
         <h1 className="text-3xl font-bold">{tr("title", { name: t.name })}</h1>
         <Link href={`/tournaments/${t.id}`} className="text-sm underline-offset-4 hover:underline">{tr("back")}</Link>
       </header>
-      <ClosingForm tournamentId={t.id} closed={t.closed} canReopen={canReopen} canClose={proposal !== null} />
+      <ClosingForm
+        tournamentId={t.id}
+        closed={t.closed}
+        canReopen={canReopen}
+        canClose={proposal !== null}
+        bronze={
+          proposal?.bronzeChoice
+            ? {
+                candidates: proposal.bronzeChoice.candidates,
+                suggested: proposal.bronzeChoice.suggested,
+                text: proposal.bronzeChoice.how ? unplayedText(proposal.bronzeChoice.how) : null,
+              }
+            : null
+        }
+      />
       {t.closed && <p className="opacity-70">{tr("isClosed")}</p>}
       {problem && <p className="opacity-70">{tr("notReady", { problem: problem ?? "" })}</p>}
       {proposal && (

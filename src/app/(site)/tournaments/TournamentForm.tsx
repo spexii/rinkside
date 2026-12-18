@@ -63,6 +63,22 @@ function Num({ name, text, value, min = 0 }: { name: string; text: string; value
   );
 }
 
+const SERIES = [1, 3, 5, 7, 9];
+
+/** The games in a series of a round: an odd number, or empty when the round is not played. */
+function Series({ name, text, value, none }: { name: string; text: string; value?: number | null; none: string }) {
+  const options = value != null && !SERIES.includes(value) ? [...SERIES, value].sort((a, b) => a - b) : SERIES;
+  return (
+    <label className={label}>
+      {text}
+      <select name={name} defaultValue={value ?? ""} className={input}>
+        <option value="">{none}</option>
+        {options.map((n) => <option key={n} value={n}>{n}</option>)}
+      </select>
+    </label>
+  );
+}
+
 export function TournamentForm({ t = {}, canDelete = false }: { t?: TournamentFormValues; canDelete?: boolean }) {
   const f = useTranslations("tournaments");
   const r = useTranslations("rounds");
@@ -107,7 +123,7 @@ export function TournamentForm({ t = {}, canDelete = false }: { t?: TournamentFo
 
         <h2 className="mt-2 font-semibold">{f("fSeriesHeading")}</h2>
         <div className="grid grid-cols-3 gap-4">
-          {ROUNDS.map(([name, round, key]) => <Num key={name} name={name} text={r(round)} value={t[key] as number | null | undefined} min={1} />)}
+          {ROUNDS.map(([name, round, key]) => <Series key={name} name={name} text={r(round)} value={t[key] as number | null | undefined} none={r("notPlayed")} />)}
         </div>
 
         <h2 className="mt-2 font-semibold">{f("fPointsHeading")}</h2>
