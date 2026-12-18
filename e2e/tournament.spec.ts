@@ -242,6 +242,30 @@ test("a token lets another app use the API as its user, and only as long as it e
   const closed = await request.put(`/api/v1/games/${games[0].id}`, { headers: auth, data: { homeScore: 2, awayScore: 1, winType: "regulation", closed: true } });
   expect(closed.status()).toBe(409);
 
+  // The admin side over the API: a player, a tournament, an entry, a change, and clean-up
+  const player = await request.post("/api/v1/players", { headers: auth, data: { firstName: "Api", lastName: "Player" } });
+  expect(player.status()).toBe(201);
+  const playerId = (await player.json()).data.id;
+  expect((await request.post("/api/v1/players", { headers: auth, data: { firstName: "Api" } })).status()).toBe(400);
+  const made = await request.post("/api/v1/tournaments", {
+    headers: auth,
+    data: { name: "Api Cup", place: "Cloud", console: "PS5", game: "NHL", startDate: "2026-05-01", format: "single_division", qualifyingAmount: 4, bestOf: { semifinals: 3, bronzeGame: null, final: 3 } },
+  });
+  expect(made.status()).toBe(201);
+  const madeId = (await made.json()).data.id;
+  const entered = await request.post(`/api/v1/tournaments/${madeId}/entries`, { headers: auth, data: { playerId, division: 1 } });
+  expect(entered.status()).toBe(201);
+  expect((await request.post(`/api/v1/tournaments/${madeId}/entries`, { headers: auth, data: { playerId } })).status()).toBe(400);
+  expect((await request.put(`/api/v1/tournaments/${madeId}/entries/${playerId}`, { headers: auth, data: { disqualified: true } })).status()).toBe(200);
+  const shown = (await (await request.get(`/api/v1/tournaments/${madeId}`, { headers: auth })).json()).data;
+  expect(shown.tournament).toMatchObject({ name: "Api Cup", semifinalsBestOf: 3, bronzeGameBestOf: null });
+  expect(shown.entries[0]).toMatchObject({ playerId, disqualified: true });
+  expect((await request.put(`/api/v1/tournaments/${madeId}`, { headers: auth, data: { name: "Api Cup 2", place: "Cloud", console: "PS5", game: "NHL", startDate: "2026-05-01" } })).status()).toBe(200);
+  expect((await request.delete(`/api/v1/tournaments/${madeId}/entries/${playerId}`, { headers: auth })).status()).toBe(200);
+  expect((await request.delete(`/api/v1/tournaments/${madeId}`, { headers: auth })).status()).toBe(200);
+  expect((await request.delete(`/api/v1/players/${playerId}`, { headers: auth })).status()).toBe(200);
+  expect((await request.get(`/api/v1/tournaments/${madeId}`, { headers: auth })).status()).toBe(404);
+
   // A wrong token is nobody, even where the session of the page would work
   expect((await request.get("/api/v1/tournaments", { headers: { Authorization: `Bearer ${token}x` } })).status()).toBe(401);
 

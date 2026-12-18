@@ -27,6 +27,53 @@ export function openApiDocument(siteName: string) {
     get: { summary, parameters: [id], responses: { "200": response, "404": { $ref: "#/components/responses/Error" }, ...errors } },
   });
 
+  const bad = { $ref: "#/components/responses/Error" };
+  const json = (schema: object) => ({ required: true, content: { "application/json": { schema } } });
+  const tournamentBody = {
+    type: "object",
+    required: ["name", "place", "console", "game", "startDate"],
+    properties: {
+      name: { type: "string", maxLength: 255 },
+      place: { type: "string", maxLength: 255 },
+      console: { type: "string", maxLength: 50 },
+      game: { type: "string", maxLength: 50 },
+      startDate: { type: "string", format: "date" },
+      endDate: { type: ["string", "null"], format: "date" },
+      info: { type: ["string", "null"] },
+      playerLimit: { type: ["integer", "null"], minimum: 2 },
+      divisions: { type: "integer", minimum: 1, default: 1 },
+      qualifyingAmount: { type: ["integer", "null"], minimum: 1, description: "How many advance from each division" },
+      gameCycles: { type: "integer", minimum: 1, default: 1 },
+      format: { enum: ["manual", "single_division", "two_divisions_nhl", "two_divisions_cross", "two_divisions_middle"], default: "manual" },
+      bracket: { enum: ["fixed", "reseed", null] },
+      bestOf: {
+        type: "object",
+        description: "The games in a series (an odd number) of each round. A round that is missing or null is not played.",
+        properties: Object.fromEntries(["wildCard", "eighthfinals", "quarterfinals", "semifinals", "bronzeGame", "final"].map((r) => [r, { type: ["integer", "null"], minimum: 1 }])),
+      },
+      points: {
+        type: "object",
+        required: ["winRegulation", "winOvertime", "lossOvertime", "lossRegulation"],
+        properties: { winRegulation: { type: "integer" }, winOvertime: { type: "integer" }, lossOvertime: { type: "integer" }, lossRegulation: { type: "integer" } },
+        description: "The points of a game: 3, 2, 1 and 0 when missing",
+      },
+      official: { type: "boolean", default: true },
+      allStats: { type: "boolean", default: false },
+    },
+  };
+  const playerBody = {
+    type: "object",
+    required: ["firstName", "lastName"],
+    properties: {
+      firstName: { type: "string", maxLength: 50 },
+      lastName: { type: "string", maxLength: 50 },
+      nicknames: { type: ["string", "null"], maxLength: 255 },
+      birthDate: { type: ["string", "null"], format: "date" },
+      additionalInfo: { type: ["string", "null"] },
+    },
+  };
+  const playerId = { name: "playerId", in: "path", required: true, schema: { type: "integer", minimum: 1 } } as const;
+
   return {
     openapi: "3.1.0",
     info: {
@@ -40,8 +87,41 @@ export function openApiDocument(siteName: string) {
     servers: [{ url: "/api/v1" }],
     paths: {
       "/health": { get: { summary: "The app is running", security: [], responses: { "200": { description: "ok" } } } },
-      "/tournaments": get("All tournaments", ok("Tournaments", true)),
-      "/tournaments/{id}": byId("One tournament with its entries, table, games and playoffs", ok("The tournament")),
+      "/tournaments": {
+        ...get("All tournaments", ok("Tournaments", true)),
+        post: { summary: "Make a tournament (moderators)", requestBody: json(tournamentBody), responses: { "201": ok("The id of the new tournament"), "400": bad, ...errors } },
+      },
+      "/tournaments/{id}": {
+        ...byId("One tournament with its entries, table, games and playoffs", ok("The tournament")),
+        put: {
+          summary: "Change a tournament that is not closed (moderators). The body is the whole tournament: what is missing goes back to its default.",
+          parameters: [id],
+          requestBody: json(tournamentBody),
+          responses: { "200": ok("The id of the tournament"), "400": bad, "404": bad, "409": bad, ...errors },
+        },
+        delete: { summary: "Delete a tournament with its entries, games and results (admins)", parameters: [id], responses: { "200": ok("The id of the tournament"), "404": bad, ...errors } },
+      },
+      "/tournaments/{id}/entries": {
+        post: {
+          summary: "Put a player in a tournament that is not closed (moderators). Division 0 or missing: not placed in a division yet.",
+          parameters: [id],
+          requestBody: json({
+            type: "object",
+            required: ["playerId"],
+            properties: { playerId: { type: "integer" }, division: { type: "integer", minimum: 0 }, teamId: { type: ["integer", "null"] } },
+          }),
+          responses: { "201": ok("The tournament and the player"), "400": bad, "409": bad, ...errors },
+        },
+      },
+      "/tournaments/{id}/entries/{playerId}": {
+        put: {
+          summary: "Change the division, the team or the disqualification of an entry (moderators). What is given changes, the rest stays; `teamId: null` takes the team off.",
+          parameters: [id, playerId],
+          requestBody: json({ type: "object", properties: { division: { type: "integer", minimum: 0 }, teamId: { type: ["integer", "null"] }, disqualified: { type: "boolean" } } }),
+          responses: { "200": ok("The tournament and the player"), "400": bad, "404": bad, "409": bad, ...errors },
+        },
+        delete: { summary: "Take a player out of a tournament that is not closed, when they have no games (moderators)", parameters: [id, playerId], responses: { "200": ok("The tournament and the player"), "404": bad, "409": bad, ...errors } },
+      },
       "/tournaments/{id}/games": {
         get: { summary: "The games of a tournament", parameters: [id], responses: { "200": ok("Games", true), "404": { $ref: "#/components/responses/Error" }, ...errors } },
         post: {
@@ -111,8 +191,15 @@ export function openApiDocument(siteName: string) {
       "/games/{id}/restore": {
         post: { summary: "Take the not-played mark off a game so it can be played after all (moderators)", parameters: [id], responses: { "200": ok("The id of the game"), "404": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" }, ...errors } },
       },
-      "/players": get("All players", ok("Players", true)),
-      "/players/{id}": byId("One player with the results and records", ok("The player")),
+      "/players": {
+        ...get("All players", ok("Players", true)),
+        post: { summary: "Add a player (moderators)", requestBody: json(playerBody), responses: { "201": ok("The id of the new player"), "400": bad, ...errors } },
+      },
+      "/players/{id}": {
+        ...byId("One player with the results and records", ok("The player")),
+        put: { summary: "Change a player (moderators). The body is the whole player.", parameters: [id], requestBody: json(playerBody), responses: { "200": ok("The id of the player"), "400": bad, "404": bad, ...errors } },
+        delete: { summary: "Delete a player who has no entries, games or results (admins)", parameters: [id], responses: { "200": ok("The id of the player"), "404": bad, "409": bad, ...errors } },
+      },
       "/teams": get("All teams", ok("Teams", true)),
       "/stats": get("Player stats of all tournaments", ok("Stats rows", true), {
         parameters: [{ name: "phase", in: "query", schema: { enum: ["regular", "playoffs"], default: "regular" } }],
