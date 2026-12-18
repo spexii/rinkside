@@ -33,7 +33,7 @@ export interface FinalRankingOptions {
    * The order of the two semifinal losers when there is no bronze game to decide it: the one first is placed 3rd.
    * Ignored when the bronze game has been played.
    */
-  unplayedBronze?: { order: readonly [EntryId, EntryId]; how: UnplayedHow };
+  unplayedBronze?: { order: readonly [EntryId, EntryId]; how: UnplayedHow; reason?: string };
 }
 
 /** What decided the rank of an entry, for the interface to write in the language of the user. */
@@ -43,7 +43,7 @@ export type RankBasis =
   | { type: "bronze-winner" }
   | { type: "bronze-loser" }
   /** The bronze game was not played: places 3 and 4 were decided another way. */
-  | { type: "bronze-unplayed"; how: UnplayedHow }
+  | { type: "bronze-unplayed"; how: UnplayedHow; reason?: string }
   | { type: "middle-group"; group: "upper" | "lower"; place: number; points: number }
   | {
       type: "division-place";
@@ -143,7 +143,7 @@ export function finalRanking(
     const losers = playoffs.semifinals.map(loserOf);
     const chosen = options.unplayedBronze;
     if (chosen && chosen.order.length === 2 && losers.every((id) => chosen.order.includes(id))) {
-      chosen.order.forEach((id, index) => place(id, 3 + index, { type: "bronze-unplayed", how: chosen.how }));
+      chosen.order.forEach((id, index) => place(id, 3 + index, { type: "bronze-unplayed", how: chosen.how, reason: chosen.reason }));
     } else {
       pendingMedalGames.bronze = losers;
       losers.forEach((id) => placed.add(id));

@@ -8,10 +8,11 @@ import { WinType } from "@/domain/scoring/points";
 import { Forbidden } from "@/policy/policy";
 import type { ServiceContext } from "./context";
 import { InUse, InvalidInput } from "./errors";
-import { saveResult } from "./games";
+import { restoreGame, saveResult, voidGame } from "./games";
 import { closeTournament, planPlayoffs, previewClosing, reopenTournament } from "./playoffs";
 import { getRanking } from "./rankings";
 import { generateSchedule } from "./schedule";
+import { getTournament } from "./tournaments";
 import { addEntry, createTournament } from "./tournamentAdmin";
 
 const adminUrl = process.env.TEST_DATABASE_URL;
@@ -158,5 +159,46 @@ describe.skipIf(!adminUrl)("playoffs and closing a tournament", () => {
     expect(saved.find((r) => r.rank === 3)).toMatchObject({ playerId: other });
     expect(saved.find((r) => r.rank === 3)!.info).toBe("Bronze game not played: chosen by a moderator. The suggested player had left");
     expect(saved.find((r) => r.rank === 4)!.info).toContain("chosen by a moderator");
+  });
+
+  it("keeps a bronze game that could not be played for history: marked as not played, it counts as no game", async () => {
+    const id = await start(ids.slice(0, 4));
+    await playAll(id, GameType.RegularSeason);
+    await planPlayoffs(mod(), id);
+    await playAll(id, GameType.Semifinal);
+    await planPlayoffs(mod(), id);
+    await playAll(id, GameType.Final);
+    const all = await testDb.db.select().from(games).where(eq(games.tournamentId, id));
+    const bronze = all.find((g) => g.gameType === GameType.BronzeGame)!;
+    const final = all.find((g) => g.gameType === GameType.Final)!;
+    await expect(previewClosing(mod(), id)).rejects.toThrow("bronze");
+
+    // Only a moderator, only with a reason, only the bronze game and only before it has a result
+    await expect(voidGame(as("user"), bronze.id, "No time")).rejects.toBeInstanceOf(Forbidden);
+    await expect(voidGame(mod(), bronze.id, "  ")).rejects.toThrow("reason");
+    await expect(voidGame(mod(), final.id, "No time")).rejects.toThrow("bronze game");
+    expect(await voidGame(mod(), 999999, "No time")).toBe(false);
+
+    expect(await voidGame(mod(), bronze.id, "One of the players had to leave")).toBe(true);
+    const view = await getTournament(mod(), id);
+    expect(view!.voidedGames).toEqual([expect.objectContaining({ id: bronze.id, reason: "One of the players had to leave" })]);
+    expect(view!.playoffRounds.some((r) => r.gameType === GameType.BronzeGame)).toBe(false);
+
+    // The planner does not make another one, and closing goes by the rules for the places 3 and 4
+    expect((await planPlayoffs(mod(), id)).status).toBe("finished");
+    expect((await testDb.db.select().from(games).where(eq(games.tournamentId, id))).filter((g) => g.gameType === GameType.BronzeGame)).toHaveLength(1);
+    const proposal = await previewClosing(mod(), id);
+    expect(proposal.bronzeChoice).not.toBeNull();
+    expect(proposal.rows[2].info).toContain("game not played: One of the players had to leave");
+    await closeTournament(mod(), id);
+    const saved = await testDb.db.select().from(tournamentResults).where(eq(tournamentResults.tournamentId, id));
+    expect(saved.find((r) => r.rank === 4)!.info).toContain("One of the players had to leave");
+    // The game is still there
+    expect((await testDb.db.select().from(games).where(eq(games.id, bronze.id)))[0].voided).toBe(true);
+
+    // Reopened, it can be restored and then it is wanted again
+    await reopenTournament(as("admin"), id);
+    expect(await restoreGame(mod(), bronze.id)).toBe(true);
+    await expect(previewClosing(mod(), id)).rejects.toThrow("bronze");
   });
 });

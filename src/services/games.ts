@@ -173,8 +173,46 @@ export async function deleteGame(context: ServiceContext, gameId: number): Promi
   });
 }
 
+const MAX_REASON = 500;
+
+/**
+ * Marks a bronze game that cannot be played as not played, with the reason. The game stays in the tournament for
+ * history, struck through with the reason shown, and counts as no game: the tournament can be closed, and the places
+ * 3 and 4 are decided like when the round is set to "Not played". Only a game without a result can be marked.
+ */
+export async function voidGame(context: ServiceContext, gameId: number, reason: string): Promise<boolean> {
+  require(context, "game:edit");
+  const why = reason.trim();
+  if (why === "") throw new InvalidInput("voidReason");
+  if (why.length > MAX_REASON) throw new InvalidInput("voidReasonLong", { max: MAX_REASON });
+  return context.db.transaction(async (tx) => {
+    const game = await gameOf(tx, gameId);
+    if (!game) return false;
+    await openTournament(tx, game.tournamentId);
+    if (game.gameType !== GameType.BronzeGame) throw new InvalidInput("voidBronzeOnly");
+    if (game.closed) throw new InUse("gameClosedNoVoid");
+    await tx.update(games).set({ voided: true, additionalInfo: why, updatedAt: new Date() }).where(eq(games.id, gameId));
+    return true;
+  });
+}
+
+/** Takes the mark off a game that was marked as not played, so it can be played after all. */
+export async function restoreGame(context: ServiceContext, gameId: number): Promise<boolean> {
+  require(context, "game:edit");
+  return context.db.transaction(async (tx) => {
+    const game = await gameOf(tx, gameId);
+    if (!game) return false;
+    await openTournament(tx, game.tournamentId);
+    if (game.gameType === GameType.RegularSeason) throw new InvalidInput("voidBronzeOnly");
+    await tx.update(games).set({ voided: false, additionalInfo: null, updatedAt: new Date() }).where(eq(games.id, gameId));
+    return true;
+  });
+}
+
 export interface GameRow {
   id: number;
+  /** Why a voided game was not played. */
+  reason: string | null;
   division: number;
   gameType: number;
   cycle: number;
@@ -209,6 +247,7 @@ export async function listGames(context: ServiceContext, tournamentId: number): 
   );
   return rows.map((g) => ({
     id: g.id,
+    reason: g.voided ? g.additionalInfo : null,
     division: g.division,
     gameType: g.gameType,
     cycle: g.cycle,

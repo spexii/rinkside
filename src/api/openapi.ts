@@ -100,6 +100,17 @@ export function openApiDocument(siteName: string) {
       "/games/{id}/reopen": {
         post: { summary: "Open a closed game again so its result can be changed (moderators)", parameters: [id], responses: { "200": ok("The id of the game"), "404": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" }, ...errors } },
       },
+      "/games/{id}/void": {
+        post: {
+          summary: "Mark a bronze game without a result as not played, with the reason (moderators). It stays for history and closing does not wait for it.",
+          parameters: [id],
+          requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["reason"], properties: { reason: { type: "string", maxLength: 500 } } } } } },
+          responses: { "200": ok("The id of the game"), "404": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" }, ...errors },
+        },
+      },
+      "/games/{id}/restore": {
+        post: { summary: "Take the not-played mark off a game so it can be played after all (moderators)", parameters: [id], responses: { "200": ok("The id of the game"), "404": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" }, ...errors } },
+      },
       "/players": get("All players", ok("Players", true)),
       "/players/{id}": byId("One player with the results and records", ok("The player")),
       "/teams": get("All teams", ok("Teams", true)),

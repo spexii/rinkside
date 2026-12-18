@@ -17,6 +17,11 @@ export interface GameLine {
   awayScore: number;
   winType: number;
   closed: boolean;
+  /** Marked as not played, with the reason. */
+  voided?: boolean;
+  reason?: string | null;
+  /** The bronze game can be marked as not played. */
+  canVoid?: boolean;
   playedOn: string | null;
   homeStats: SideStats;
   awayStats: SideStats;
@@ -96,7 +101,20 @@ export function GameRow({ tournamentId, game, canReadPhotos = false }: { tournam
   const t = useTranslations("games");
   const [state, action, pending] = useActionState<FormState, FormData>(changeGames, {});
   const form = useRef<HTMLFormElement>(null);
+  if (game.voided) {
+    return (
+      <form action={action} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+        <input type="hidden" name="id" value={tournamentId} />
+        <input type="hidden" name="gameId" value={game.id} />
+        <span className="line-through opacity-60">{game.home} – {game.away}</span>
+        <span>{t("voidedNote", { reason: game.reason ?? "" })}</span>
+        <button name="intent" value="restore" disabled={pending} className="rounded border border-current/40 px-3 py-1 disabled:opacity-60">{t("restore")}</button>
+        {state.error && <p role="alert" className="w-full text-red-600">{state.error}</p>}
+      </form>
+    );
+  }
   return (
+    <div>
     <form ref={form} action={action} className="flex flex-wrap items-center gap-2 py-2 text-sm">
       <input type="hidden" name="id" value={tournamentId} />
       <input type="hidden" name="gameId" value={game.id} />
@@ -151,6 +169,15 @@ export function GameRow({ tournamentId, game, canReadPhotos = false }: { tournam
       </details>
       {state.error && <p role="alert" className="w-full text-red-600">{state.error}</p>}
     </form>
+    {game.canVoid && !game.closed && (
+      <form action={action} className="flex flex-wrap items-center gap-2 pb-2 text-sm">
+        <input type="hidden" name="id" value={tournamentId} />
+        <input type="hidden" name="gameId" value={game.id} />
+        <input name="reason" maxLength={500} placeholder={t("voidReason")} aria-label={t("voidReason")} className={`${input} w-72`} />
+        <button name="intent" value="void" disabled={pending} className="rounded border border-current/40 px-3 py-1 disabled:opacity-60">{t("void")}</button>
+      </form>
+    )}
+    </div>
   );
 }
 

@@ -116,6 +116,16 @@ export default async function TournamentPage({ params }: PageProps<"/tournaments
         </section>
       ))}
 
+      {view.voidedGames.length > 0 && (
+        <section className="flex flex-col gap-1 text-sm">
+          <h2 className="text-xl font-semibold">{tr("voidedHeading")}</h2>
+          <ul className="flex flex-col gap-1 opacity-80">
+            {view.voidedGames.map((g) => (
+              <li key={g.id}>{tr("voidedLine", { round: roundKey(g.gameType) ? rounds(roundKey(g.gameType)!) : "", home: g.home, away: g.away, reason: g.reason ?? "" })}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       {view.playoffRounds.length > 0 && (
         <section className="flex flex-col gap-6">
           <h2 className="text-xl font-semibold">{tr("playoffs")}</h2>

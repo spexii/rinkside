@@ -57,7 +57,7 @@ export default async function ClosePage({ params }: PageProps<"/tournaments/[id]
   };
   const basisText = ({ basis }: ClosingRow) => {
     switch (basis?.type) {
-      case "bronze-unplayed": return unplayedText(basis.how);
+      case "bronze-unplayed": return basis.reason ? `${unplayedText(basis.how)} (${errors("basisUnplayedReason", { reason: basis.reason })})` : unplayedText(basis.how);
       case "final-winner": return errors("basisFinalWinner");
       case "final-loser": return errors("basisFinalLoser");
       case "bronze-winner": return errors("basisBronzeWinner");

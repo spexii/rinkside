@@ -32,6 +32,22 @@ function bestOfOf(t: Tournament): BestOf {
   };
 }
 
+/**
+ * The series lengths with the bronze game taken out when it was marked as not played: a voided bronze game stays in
+ * the tournament for history but no game is wanted in its place. `voidedReason` is why it was not played.
+ */
+async function effectiveBestOf(context: ServiceContext, t: Tournament): Promise<{ bestOf: BestOf; voidedReason: string | null }> {
+  const bestOf = bestOfOf(t);
+  const bronze = await context.db
+    .select({ voided: games.voided, reason: games.additionalInfo })
+    .from(games)
+    .where(and(eq(games.tournamentId, t.id), eq(games.gameType, GameType.BronzeGame)));
+  if (bronze.length > 0 && bronze.every((g) => g.voided)) {
+    return { bestOf: { ...bestOf, [GameType.BronzeGame]: null }, voidedReason: bronze[0].reason };
+  }
+  return { bestOf, voidedReason: null };
+}
+
 async function loadView(context: ServiceContext, tournamentId: number): Promise<TournamentView> {
   const view = await getTournament(context, tournamentId);
   if (!view) throw new InvalidInput("noTournament");
@@ -79,7 +95,7 @@ export async function planPlayoffs(context: ServiceContext, tournamentId: number
     result = planNextPlayoffRound({
       divisions: view.divisions.map((d) => ({ division: d.division, rows: d.rows })),
       advance: t.qualifyingAmount,
-      bestOf: bestOfOf(t),
+      bestOf: (await effectiveBestOf(context, t)).bestOf,
       pairing: format.pairing,
       bracket: t.bracket ?? format.bracket,
       games: existing,
@@ -190,7 +206,7 @@ function describe(basis: RankBasis): string {
     case "bronze-loser": return "Lost the bronze game";
     case "middle-group": return `Middle group (${basis.group}), place ${basis.place}`;
     case "division-place": return `Place ${basis.place} in the division`;
-    case "bronze-unplayed": return describeUnplayed(basis.how);
+    case "bronze-unplayed": return basis.reason ? `${describeUnplayed(basis.how)} (game not played: ${basis.reason})` : describeUnplayed(basis.how);
     case "disqualified": return "Disqualified";
   }
 }
@@ -215,7 +231,7 @@ export async function previewClosing(context: ServiceContext, tournamentId: numb
   if (left > 0) throw new InvalidInput("gamesLeft", { count: left });
 
   const all = await playoffGames(context, tournamentId);
-  const bestOf = bestOfOf(t);
+  const { bestOf, voidedReason } = await effectiveBestOf(context, t);
   const seriesOf = (type: GameType) => decideSeries(all.filter((g) => g.gameType === type), bestOf[type]);
   const semifinals = seriesOf(GameType.Semifinal);
   const final = seriesOf(GameType.Final)[0];
@@ -279,7 +295,7 @@ export async function previewClosing(context: ServiceContext, tournamentId: numb
       winner = first;
       how = { type: "undecided" };
     }
-    ranking = finalRanking(standings, playoffs, { seeds, unplayedBronze: { order: [winner, winner === first ? second : first], how } });
+    ranking = finalRanking(standings, playoffs, { seeds, unplayedBronze: { order: [winner, winner === first ? second : first], how, reason: voidedReason ?? undefined } });
   }
 
   if (ranking.status === "not-ready") {

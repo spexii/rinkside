@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { attempt, field, idOf, type FormState } from "@/app/formState";
 import { requestContext } from "@/app/serviceContext";
-import { createGame, deleteGame, reopenGame, saveResult, type SideStats } from "@/services/games";
+import { createGame, deleteGame, reopenGame, restoreGame, saveResult, voidGame, type SideStats } from "@/services/games";
 import { closeTournament, planPlayoffs, reopenTournament } from "@/services/playoffs";
 import { clearSchedule, drawPickOrder, generateSchedule } from "@/services/schedule";
 import { addEntry, createTournament, deleteTournament, removeEntry, updateEntry, updateTournament, type TournamentInput } from "@/services/tournamentAdmin";
@@ -118,7 +118,7 @@ export async function runTournamentTool(_state: FormState, form: FormData): Prom
   return { message: done };
 }
 
-/** The games page: the intent is "save" (closes the game), "reopen", "delete" or "add". */
+/** The games page: the intent is "save" (closes the game), "reopen", "void" (not played, with a reason), "restore", "delete" or "add". */
 export async function changeGames(_state: FormState, form: FormData): Promise<FormState> {
   const tournamentId = idOf(form);
   const gameId = Number(form.get("gameId"));
@@ -136,6 +136,8 @@ export async function changeGames(_state: FormState, form: FormData): Promise<Fo
         away: sideStats(form, "away"),
       });
     } else if (intent === "reopen") await reopenGame(context, gameId);
+    else if (intent === "void") await voidGame(context, gameId, field(form, "reason"));
+    else if (intent === "restore") await restoreGame(context, gameId);
     else if (intent === "delete") await deleteGame(context, gameId);
     else if (intent === "add") {
       await createGame(context, tournamentId, {

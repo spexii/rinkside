@@ -110,6 +110,8 @@ export interface TournamentView {
   divisions: { division: number; rows: TableRowView[]; gamesPlayed: number; gamesTotal: number }[];
   /** The playoff rounds, the first round first and the final last. A round that has no games is left out. */
   playoffRounds: PlayoffRound[];
+  /** The playoff games that were marked as not played, with the reason: they stay for the history. */
+  voidedGames: { id: number; gameType: number; home: string; away: string; reason: string | null }[];
   /** The final places of a closed tournament. */
   results: { rank: number; playerId: number; name: string; points: number; compensation: boolean; disqualified: boolean }[];
 }
@@ -251,6 +253,9 @@ export async function getTournament(context: ServiceContext, id: number): Promis
     entries,
     divisions,
     playoffRounds,
+    voidedGames: gameRows
+      .filter((g) => g.voided && g.gameType !== GameType.RegularSeason)
+      .map((g) => ({ id: g.id, gameType: g.gameType, home: byPlayer.get(g.homePlayerId)?.name ?? "?", away: byPlayer.get(g.awayPlayerId)?.name ?? "?", reason: g.additionalInfo })),
     results: resultRows.map((r) => ({
       rank: r.rank,
       playerId: r.playerId,

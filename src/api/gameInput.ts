@@ -62,6 +62,11 @@ export function parseNewGame(body: Body): NewGame {
   };
 }
 
+/** `{ reason }`: why a game was not played. */
+export function parseVoid(body: Body): string {
+  return optionalText(body, "reason") ?? "";
+}
+
 const STAT_KEYS = ["shots", "hits", "faceoffsWon", "penaltyMinutes", "powerPlayGoals", "powerPlays"] as const;
 
 function sideStats(body: Body, key: "home" | "away"): SideStats | undefined {

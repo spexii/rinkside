@@ -56,7 +56,7 @@ export default async function GamesPage({ params }: PageProps<"/tournaments/[id]
               <h2 className="mb-1 text-xl font-semibold">{group.title}</h2>
               <div className="divide-y divide-current/10">
                 {group.games.map((g) => (
-                  <GameRow key={g.id} tournamentId={t.id} canReadPhotos={canReadPhotos} game={{ id: g.id, home: g.home.name, away: g.away.name, homeScore: g.homeScore, awayScore: g.awayScore, winType: g.winType, closed: g.closed, playedOn: g.playedOn, homeStats: g.homeStats, awayStats: g.awayStats }} />
+                  <GameRow key={g.id} tournamentId={t.id} canReadPhotos={canReadPhotos} game={{ id: g.id, home: g.home.name, away: g.away.name, homeScore: g.homeScore, awayScore: g.awayScore, winType: g.winType, closed: g.closed, voided: g.voided, reason: g.reason, canVoid: g.gameType === 2, playedOn: g.playedOn, homeStats: g.homeStats, awayStats: g.awayStats }} />
                 ))}
               </div>
             </section>

@@ -136,15 +136,24 @@ test("the games are played, the playoffs are made and the tournament is closed",
   await page.getByRole("button", { name: "Make the next playoff round" }).click();
   await expect(page.locator("p[role=status]")).toContainText("2 playoff games made");
 
+  // The bronze game cannot be played: it stays for history with the reason, and the places 3 and 4 are decided by the rules
+  await page.goto(`/tournaments/${tournamentId}/games`);
+  await page.getByLabel("Reason it cannot be played").fill("One of the players had to leave");
+  await page.getByRole("button", { name: "Not played" }).click();
+  await expect(page.getByText("Not played: One of the players had to leave")).toBeVisible();
+
   await playOpenGames(page, tournamentId);
   await page.goto(`/tournaments/${tournamentId}/close`);
   await expect(page.getByText("Final standings if closed now")).toBeVisible();
+  await expect(page.getByText("Bronze game not played").first()).toBeVisible();
+  await expect(page.getByText("game not played: One of the players had to leave").first()).toBeVisible();
   await page.getByRole("button", { name: "Close the tournament" }).click();
   await expect(page.locator("p[role=status]")).toContainText("The tournament is closed");
 
   await page.goto(`/tournaments/${tournamentId}`);
   await expect(page.getByRole("heading", { name: "Final standings" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Semifinals" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Games not played" })).toBeVisible();
   // The bracket page draws the rounds with the entries and the final
   await page.getByRole("link", { name: "Bracket" }).click();
   await expect(page.getByRole("heading", { name: "Playoff bracket" })).toBeVisible();
@@ -159,7 +168,7 @@ test("the games are played, the playoffs are made and the tournament is closed",
   // The stats typed into the game form were saved
   const games = await (await page.request.get(`/api/v1/tournaments/${tournamentId}/games`)).json();
   expect(games.data.length).toBeGreaterThan(0);
-  for (const game of games.data) expect(game.homeStats.shots).toBe(30);
+  for (const game of games.data.filter((g: { voided: boolean }) => !g.voided)) expect(game.homeStats.shots).toBe(30);
 });
 
 test("an admin makes a user, who can read but not change anything", async ({ page }) => {
